@@ -1,27 +1,107 @@
 @import "tailwindcss";
 
 @theme {
+  --color-civic-canvas: #F7F9FC;
+  --color-civic-surface: #FFFFFF;
+  --color-civic-surface-subtle: #F1F5F9;
+  --color-civic-utility: #0A1D30;
   --color-civic-navy: #0F2942;
+  --color-civic-navy-hover: #163656;
   --color-civic-slate: #334E68;
+  --color-civic-muted: #4A6178;
+  --color-civic-border: #E2E8F0;
+  --color-civic-border-strong: #CBD5E1;
   --color-civic-emerald: #0E7A5F;
+  --color-civic-emerald-text: #0B5D48;
   --color-civic-emerald-soft: #E6F4F0;
   --color-civic-amber: #B45309;
+  --color-civic-amber-text: #92400E;
   --color-civic-amber-soft: #FEF3C7;
   --color-civic-crimson: #B91C1C;
+  --color-civic-crimson-text: #991B1B;
   --color-civic-crimson-soft: #FEE2E2;
-  --color-civic-canvas: #F7F9FC;
-  --color-civic-border: #E2E8F0;
-  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", sans-serif;
+  --font-sans: Roboto, "Noto Sans", system-ui, -apple-system, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+  --font-heading: "Noto Sans", Roboto, system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+}
+
+:root {
+  --btl-canvas: #F7F9FC;
+  --btl-surface: #FFFFFF;
+  --btl-surface-subtle: #F1F5F9;
+  --btl-utility-bar: #0A1D30;
+  --btl-primary: #0F2942;
+  --btl-primary-hover: #163656;
+  --btl-on-primary: #FFFFFF;
+  --btl-ink: #0F2942;
+  --btl-ink-body: #334E68;
+  --btl-ink-muted: #4A6178;
+  --btl-border: #E2E8F0;
+  --btl-border-strong: #CBD5E1;
+  --btl-diagram-dot: #CBD5E1;
+  --btl-verified: #0E7A5F;
+  --btl-verified-text: #0B5D48;
+  --btl-verified-soft: #E6F4F0;
+  --btl-warning: #B45309;
+  --btl-warning-text: #92400E;
+  --btl-warning-soft: #FEF3C7;
+  --btl-alert: #B91C1C;
+  --btl-alert-text: #991B1B;
+  --btl-alert-soft: #FEE2E2;
+  --btl-shadow-card: 0 1px 3px rgba(15, 41, 66, 0.06), 0 1px 2px -1px rgba(15, 41, 66, 0.04);
+  --btl-shadow-raised: 0 6px 16px -4px rgba(15, 41, 66, 0.08), 0 2px 6px -2px rgba(15, 41, 66, 0.04);
+  --btl-shadow-node: 0 2px 6px rgba(15, 41, 66, 0.06);
+  --btl-ease: cubic-bezier(0.4, 0, 0.2, 1);
+  font-size: 16px;
+}
+
+/* High-contrast accessibility mode */
+:root[data-contrast="high"] {
+  --btl-canvas: #FFFFFF;
+  --btl-surface-subtle: #E2E8F0;
+  --btl-ink: #071422;
+  --btl-ink-body: #0F2942;
+  --btl-ink-muted: #1E3A5F;
+  --btl-border: #475569;
+  --btl-border-strong: #0F2942;
+  --btl-diagram-dot: #64748B;
+  --btl-verified-text: #064E3B;
+  --btl-warning-text: #78350F;
+  --btl-alert-text: #7F1D1D;
+}
+
+:root[data-contrast="high"] .btl-card {
+  border-width: 1.5px;
+  border-color: #0F2942;
+  box-shadow: none;
+}
+
+:root[data-contrast="high"] .border-\[\#E2E8F0\] {
+  border-color: #475569;
+}
+
+:root[data-contrast="high"] .border-\[\#CBD5E1\] {
+  border-color: #0F2942;
+}
+
+:root[data-contrast="high"] .text-\[\#4A6178\],
+:root[data-contrast="high"] .text-\[\#334E68\] {
+  color: #0F2942;
 }
 
 @layer base {
   html,
   body {
     font-family: var(--font-sans);
-    background-color: #F7F9FC;
-    color: #0F2942;
+    background-color: var(--btl-canvas);
+    color: var(--btl-ink);
     margin: 0;
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-heading);
   }
 
   code,
@@ -31,7 +111,100 @@
   }
 }
 
-.focus-ring:focus-visible {
-  outline: 2px solid #334E68;
+.btl-card {
+  background-color: var(--btl-surface);
+  border: 1px solid var(--btl-border);
+  border-radius: 16px;
+  box-shadow: var(--btl-shadow-card);
+}
+
+.btl-card-raised {
+  background-color: var(--btl-surface);
+  border: 1px solid var(--btl-border);
+  border-radius: 16px;
+  box-shadow: var(--btl-shadow-raised);
+}
+
+/* Eraser-style drafting-paper dot-grid background */
+.diagram-stage {
+  background-color: var(--btl-canvas);
+  background-image: radial-gradient(var(--btl-diagram-dot) 1px, transparent 1px);
+  background-size: 20px 20px;
+}
+
+.diagram-node {
+  background-color: var(--btl-surface);
+  border: 1px solid var(--btl-border);
+  border-radius: 12px;
+  box-shadow: var(--btl-shadow-node);
+}
+
+.focus-ring:focus-visible,
+a:focus-visible,
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid #0F2942;
   outline-offset: 2px;
+}
+
+/* Utility bar links/buttons need high-contrast white focus ring on #0A1D30 */
+.btl-utility-strip a:focus-visible,
+.btl-utility-strip button:focus-visible,
+.btl-utility-strip select:focus-visible {
+  outline: 2px solid #FFFFFF;
+  outline-offset: 2px;
+}
+
+.btl-skip-link {
+  position: absolute;
+  left: -9999px;
+  top: 0;
+  z-index: 60;
+}
+
+.btl-skip-link:focus {
+  position: fixed;
+  left: 12px;
+  top: 8px;
+  padding: 6px 12px;
+  background-color: #FFFFFF;
+  color: #0F2942;
+  border-radius: 6px;
+  font-weight: 600;
+  font-size: 12px;
+  box-shadow: var(--btl-shadow-raised);
+}
+
+/* Smooth reveal for verification result stage */
+@keyframes btlFadeSlideIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.btl-reveal {
+  animation: btlFadeSlideIn 0.25s var(--btl-ease) both;
+}
+
+/* Global reduced-motion compliance */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  .btl-reveal {
+    animation: none;
+  }
 }

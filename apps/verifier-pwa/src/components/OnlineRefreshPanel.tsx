@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { useI18n } from "../i18n/I18nContext";
 
 interface HistoryVersion {
   leaf_index: number;
@@ -51,21 +52,22 @@ interface OnlineRefreshPanelProps {
 function stateBadgeClass(state: string): string {
   const lower = state.toLowerCase();
   if (lower.includes("revoked")) {
-    return "border-[#B91C1C]/40 bg-[#FEE2E2] text-[#991B1B]";
+    return "bg-[#FEE2E2] text-[#991B1B]";
   }
   if (lower.includes("reinstated") || lower === "active" || lower.includes("responded")) {
-    return "border-[#0E7A5F]/40 bg-[#E6F4F0] text-[#0B5D48]";
+    return "bg-[#E6F4F0] text-[#0B5D48]";
   }
   if (lower.includes("superseded") || lower.includes("dispute") || lower.includes("overdue")) {
-    return "border-[#B45309]/40 bg-[#FEF3C7] text-[#92400E]";
+    return "bg-[#FEF3C7] text-[#92400E]";
   }
-  return "border-[#E2E8F0] bg-[#F7F9FC] text-[#334E68]";
+  return "bg-[#F1F5F9] text-[#334E68]";
 }
 
 export const OnlineRefreshPanel: React.FC<OnlineRefreshPanelProps> = ({
   recordRef,
   isOnline,
 }) => {
+  const { t } = useI18n();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [history, setHistory] = useState<RecordHistoryResponse | null>(null);
@@ -84,8 +86,8 @@ export const OnlineRefreshPanel: React.FC<OnlineRefreshPanelProps> = ({
       if (!histRes.ok) {
         throw new Error(
           histRes.status === 404
-            ? "Record reference not found on connected TB-2 log."
-            : `History lookup failed (HTTP ${histRes.status}).`
+            ? t.refreshNotFound
+            : `Online status check failed (HTTP ${histRes.status}).`
         );
       }
       const histJson = (await histRes.json()) as RecordHistoryResponse;
@@ -99,7 +101,7 @@ export const OnlineRefreshPanel: React.FC<OnlineRefreshPanelProps> = ({
       setError(
         err instanceof Error
           ? err.message
-          : "Unable to reach the local BTL log service. Offline result remains valid only as of the saved checkpoint."
+          : "Unable to reach the public log service."
       );
     } finally {
       setLoading(false);
@@ -107,115 +109,113 @@ export const OnlineRefreshPanel: React.FC<OnlineRefreshPanelProps> = ({
   };
 
   return (
-    <section className="rounded-xl border border-[#E2E8F0] bg-white p-5 shadow-xs">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <section className="btl-card p-5 md:p-6">
+      <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h3 className="text-base font-semibold text-[#0F2942]">
-            Optional Online Status &amp; Lineage Refresh
-          </h3>
-          <p className="text-xs text-[#334E68]">
-            Never called during offline verification. Click below when connected to check for later
-            corrections, revocations, reinstatements, disputes, or RTI deadline flags.
-          </p>
+          <h3 className="text-base font-semibold text-[#0F2942]">{t.refreshTitle}</h3>
+          <p className="mt-0.5 text-sm text-[#4A6178]">{t.refreshSubtitle}</p>
         </div>
         <button
           type="button"
-          onClick={handleRefresh}
+          onClick={() => void handleRefresh()}
           disabled={loading}
-          className="focus-ring rounded-lg bg-[#0F2942] px-4 py-2 text-sm font-medium text-white hover:bg-[#193b5c] disabled:cursor-not-allowed disabled:opacity-60"
+          className="focus-ring inline-flex h-10 items-center rounded-lg border border-[#CBD5E1] bg-white px-4 text-sm font-medium text-[#0F2942] transition-colors hover:border-[#0F2942] hover:bg-[#F7F9FC] disabled:cursor-not-allowed disabled:opacity-60"
         >
-          {loading ? "Checking…" : "Check Latest Status & Lineage Online"}
+          {loading ? t.refreshChecking : t.refreshBtn}
         </button>
       </div>
 
       {!isOnline && !history && !error && (
-        <p className="mt-3 rounded-lg border border-[#B45309]/30 bg-[#FEF3C7] px-3 py-2 text-xs text-[#92400E]">
-          Browser reports offline mode. Online lineage refresh is unavailable until reconnected.
+        <p className="mt-3 rounded-lg bg-[#FEF3C7]/70 px-3 py-2 text-xs text-[#92400E]">
+          {t.refreshOfflineHint}
         </p>
       )}
 
       {error && (
         <div
           role="alert"
-          className="mt-3 rounded-lg border border-[#B91C1C]/30 bg-[#FEE2E2] px-3 py-2 text-sm text-[#991B1B]"
+          className="mt-3 rounded-lg border border-[#B91C1C]/30 bg-[#FEE2E2] px-3.5 py-2.5 text-sm text-[#991B1B]"
         >
           {error}
         </div>
       )}
 
       {history && (
-        <div data-testid="online-lineage-panel" className="mt-4 space-y-4 border-t border-[#E2E8F0] pt-4">
+        <div
+          data-testid="online-lineage-panel"
+          className="mt-5 space-y-4 border-t border-[#E2E8F0] pt-4"
+        >
           <div className="flex flex-wrap items-center gap-2">
-            <span className="text-xs font-medium text-[#334E68]">Latest Log Status:</span>
+            <span className="text-xs font-medium text-[#4A6178]">{t.refreshLatestStatus}</span>
             <span
               data-testid="online-current-state"
-              className={`inline-flex rounded-full border px-3 py-0.5 text-sm font-bold ${stateBadgeClass(history.current_state)}`}
+              className={`inline-flex rounded-full px-3 py-0.5 text-xs font-bold ${stateBadgeClass(history.current_state)}`}
             >
               {history.current_state}
             </span>
             {history.dispute_state !== "No Dispute" && (
-              <span className="inline-flex rounded-full border border-[#B45309]/40 bg-[#FEF3C7] px-2.5 py-0.5 text-xs font-semibold text-[#92400E]">
-                Dispute: {history.dispute_state}
+              <span className="inline-flex rounded-full bg-[#FEF3C7] px-2.5 py-0.5 text-xs font-semibold text-[#92400E]">
+                {t.refreshDisputePrefix} {history.dispute_state}
               </span>
             )}
             {history.suspect && (
-              <span className="inline-flex rounded-full border border-[#B45309]/40 bg-[#FEF3C7] px-2.5 py-0.5 text-xs font-semibold text-[#92400E]">
-                Suspect Key Window
+              <span className="inline-flex rounded-full bg-[#FEF3C7] px-2.5 py-0.5 text-xs font-semibold text-[#92400E]">
+                {t.badgeSuspect}
               </span>
             )}
             {history.rti_overdue_30d && (
-              <span className="inline-flex rounded-full border border-[#B45309]/40 bg-[#FEF3C7] px-2.5 py-0.5 text-xs font-semibold text-[#92400E]">
-                RTI_overdue_30d — No logged response within 30 days
+              <span className="inline-flex rounded-full bg-[#FEF3C7] px-2.5 py-0.5 text-xs font-semibold text-[#92400E]">
+                {t.refreshRtiOverdue}
               </span>
             )}
             {history.rti_responded_late && (
-              <span className="inline-flex rounded-full border border-[#B45309]/40 bg-[#FEF3C7] px-2.5 py-0.5 text-xs font-semibold text-[#92400E]">
-                RTI_responded_late — Logged response after 30-day window
+              <span className="inline-flex rounded-full bg-[#FEF3C7] px-2.5 py-0.5 text-xs font-semibold text-[#92400E]">
+                {t.refreshRtiLate}
               </span>
             )}
             {latestCheckpoint && (
-              <span className="ml-auto font-mono text-xs text-[#334E68]">
-                Latest tree size: {latestCheckpoint.tree_size}
+              <span className="ml-auto font-mono text-xs text-[#4A6178]">
+                {t.refreshTreeSize} {latestCheckpoint.tree_size}
               </span>
             )}
           </div>
 
-          <ol className="space-y-2" aria-label="Record lineage timeline">
-            {history.versions.map((v) => (
+          <ol className="divide-y divide-[#E2E8F0] rounded-xl border border-[#E2E8F0]" aria-label="Record version timeline">
+            {history.versions.map((v, idx) => (
               <li
                 key={v.event_id}
-                className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#E2E8F0] bg-[#F7F9FC] px-3 py-2 text-xs"
+                className="flex flex-wrap items-center justify-between gap-2 bg-[#F7F9FC]/60 px-4 py-2.5 text-xs"
               >
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="font-mono font-semibold text-[#0F2942]">
-                    leaf #{v.leaf_index}
-                  </span>
+                  <span className="font-semibold text-[#0F2942]">v{idx + 1}</span>
                   <span
-                    className={`inline-flex rounded-full border px-2 py-0.5 font-semibold ${stateBadgeClass(v.version_state)}`}
+                    className={`inline-flex rounded-full px-2 py-0.5 font-semibold ${stateBadgeClass(v.version_state)}`}
                   >
                     {v.version_state}
                   </span>
-                  <span className="font-mono text-[#334E68]">{v.event_type}</span>
+                  <span className="font-mono text-[#4A6178]">
+                    leaf #{v.leaf_index} · {v.event_type}
+                  </span>
                   {v.submission_class !== "NORMAL" && (
-                    <span className="rounded bg-[#FEF3C7] px-1.5 py-0.5 font-semibold text-[#92400E]">
+                    <span className="rounded bg-[#FEF3C7] px-1.5 py-0.5 font-medium text-[#92400E]">
                       {v.submission_class}
                     </span>
                   )}
                   {v.suspect && (
-                    <span className="rounded bg-[#FEF3C7] px-1.5 py-0.5 font-semibold text-[#92400E]">
-                      Suspect
+                    <span className="rounded bg-[#FEF3C7] px-1.5 py-0.5 font-medium text-[#92400E]">
+                      {t.badgeSuspect}
                     </span>
                   )}
                 </div>
-                <span className="font-mono text-[#334E68]">{v.accepted_at}</span>
+                <span className="font-mono text-[#4A6178]">{v.accepted_at}</span>
               </li>
             ))}
           </ol>
 
           {history.disputes.length > 0 && (
-            <div className="rounded-lg border border-[#B45309]/30 bg-[#FEF3C7]/40 p-3">
-              <h4 className="mb-1.5 text-xs font-semibold text-[#92400E]">
-                Linked Holder Disputes ({history.disputes.length})
+            <div className="rounded-xl border border-[#B45309]/25 bg-[#FEF3C7]/45 px-4 py-3">
+              <h4 className="mb-1 text-xs font-semibold text-[#92400E]">
+                {t.refreshOpenDisputes} ({history.disputes.length})
               </h4>
               <ul className="space-y-1 font-mono text-xs text-[#0F2942]">
                 {history.disputes.map((d) => (

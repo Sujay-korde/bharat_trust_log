@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from "react";
+import { useI18n } from "../i18n/I18nContext";
 
 interface MonitorAlert {
   alert_id?: string;
@@ -20,18 +21,6 @@ interface MonitorFeedState {
   disclaimer?: string | null;
 }
 
-const KNOWN_ALERT_BADGES = [
-  "tampered",
-  "deleted",
-  "unlogged",
-  "backdated",
-  "wrong_hmac_tag",
-  "RTI_overdue_30d",
-  "RTI_responded_late",
-  "split_view_detected",
-  "receipt_timeout_60s",
-] as const;
-
 function alertTone(code: string): string {
   const c = code.toLowerCase();
   if (
@@ -40,9 +29,22 @@ function alertTone(code: string): string {
     c.includes("split_view") ||
     c.includes("receipt_timeout")
   ) {
-    return "border-[#B91C1C]/40 bg-[#FEE2E2] text-[#991B1B]";
+    return "border-[#B91C1C]/30 bg-[#FEE2E2]/55 text-[#991B1B]";
   }
-  return "border-[#B45309]/40 bg-[#FEF3C7] text-[#92400E]";
+  return "border-[#B45309]/30 bg-[#FEF3C7]/55 text-[#92400E]";
+}
+
+function alertPillTone(code: string): string {
+  const c = code.toLowerCase();
+  if (
+    c.includes("tampered") ||
+    c.includes("deleted") ||
+    c.includes("split_view") ||
+    c.includes("receipt_timeout")
+  ) {
+    return "bg-[#B91C1C] text-white";
+  }
+  return "bg-[#B45309] text-white";
 }
 
 async function fetchMonitor(basePath: string): Promise<MonitorFeedState> {
@@ -54,10 +56,10 @@ async function fetchMonitor(basePath: string): Promise<MonitorFeedState> {
     if (!statusRes.ok || !alertsRes.ok) {
       return {
         reachable: false,
-        status: "DEGRADED",
+        status: "UNAVAILABLE",
         alertCount: 0,
         alerts: [],
-        error: `Monitor returned HTTP ${statusRes.status}/${alertsRes.status}. Cannot confirm log health.`,
+        error: `HTTP ${statusRes.status}/${alertsRes.status}`,
       };
     }
     const statusJson = (await statusRes.json()) as {
@@ -81,10 +83,10 @@ async function fetchMonitor(basePath: string): Promise<MonitorFeedState> {
   } catch {
     return {
       reachable: false,
-      status: "DEGRADED",
+      status: "UNAVAILABLE",
       alertCount: 0,
       alerts: [],
-      error: "Monitor unreachable. Never assume log is clean while oversight is degraded.",
+      error: "Monitor unreachable.",
     };
   }
 }
@@ -92,77 +94,119 @@ async function fetchMonitor(basePath: string): Promise<MonitorFeedState> {
 const MonitorPanel: React.FC<{
   title: string;
   subtitle: string;
+  technicalInfo: string;
   state: MonitorFeedState | null;
-}> = ({ title, subtitle, state }) => {
+}> = ({ title, subtitle, technicalInfo, state }) => {
+  const { t } = useI18n();
+  const [techOpen, setTechOpen] = useState(false);
+
   const statusTone = !state
-    ? "border-[#E2E8F0] bg-[#F7F9FC] text-[#334E68]"
-    : !state.reachable || state.status === "DEGRADED"
-      ? "border-[#B91C1C]/40 bg-[#FEE2E2] text-[#991B1B]"
+    ? "bg-[#F1F5F9] text-[#4A6178]"
+    : !state.reachable || state.status === "UNAVAILABLE" || state.status === "DEGRADED"
+      ? "bg-[#FEE2E2] text-[#991B1B]"
       : state.alertCount > 0 || state.status === "ALERTS"
-        ? "border-[#B45309]/40 bg-[#FEF3C7] text-[#92400E]"
-        : "border-[#0E7A5F]/40 bg-[#E6F4F0] text-[#0B5D48]";
+        ? "bg-[#FEF3C7] text-[#92400E]"
+        : "bg-[#E6F4F0] text-[#0B5D48]";
+
+  const statusLabel = !state
+    ? t.monitorNotLoaded
+    : !state.reachable
+      ? t.monitorUnavailableBadge
+      : state.alertCount > 0 || state.status === "ALERTS"
+        ? t.monitorAlertsBadge(state.alertCount)
+        : t.monitorHealthyBadge;
+
+  const humanAlertLabel = (code: string) =>
+    t.alertLabels[code] ?? code.replaceAll("_", " ");
 
   return (
-    <section className="rounded-xl border border-[#E2E8F0] bg-white p-5 shadow-xs">
-      <div className="flex flex-wrap items-start justify-between gap-2 border-b border-[#E2E8F0] pb-3">
+    <section className="btl-card flex flex-col p-6">
+      <div className="flex flex-wrap items-start justify-between gap-2 border-b border-[#E2E8F0] pb-4">
         <div>
-          <h3 className="text-base font-semibold text-[#0F2942]">{title}</h3>
-          <p className="text-xs text-[#334E68]">{subtitle}</p>
+          <h2 className="text-base font-semibold text-[#0F2942]">{title}</h2>
+          <p className="mt-1 text-xs leading-relaxed text-[#4A6178]">{subtitle}</p>
         </div>
-        <span className={`inline-flex rounded-full border px-3 py-0.5 text-xs font-bold ${statusTone}`}>
-          {!state ? "Not Loaded" : state.reachable ? state.status : "DEGRADED (Unreachable)"}
+        <span className={`inline-flex shrink-0 rounded-full px-3 py-1 text-xs font-semibold ${statusTone}`}>
+          {statusLabel}
         </span>
       </div>
 
-      {!state && (
-        <p className="mt-3 text-xs text-[#334E68]">Click Refresh Monitors to poll live status.</p>
-      )}
+      <div className="flex-1 pt-4">
+        {!state && <p className="text-xs text-[#4A6178]">{t.monitorNotLoadedHint}</p>}
 
-      {state && !state.reachable && (
-        <div
-          role="alert"
-          className="mt-3 rounded-lg border border-[#B91C1C]/30 bg-[#FEE2E2] px-3 py-2 text-xs font-medium text-[#991B1B]"
-        >
-          <strong>DEGRADED:</strong> {state.error}
-        </div>
-      )}
+        {state && !state.reachable && (
+          <div
+            role="alert"
+            className="rounded-xl border border-[#B91C1C]/35 bg-[#FEE2E2] px-4 py-3 text-xs font-medium text-[#991B1B]"
+          >
+            <strong>{t.monitorUnavailableBadge}:</strong> {state.error}
+          </div>
+        )}
 
-      {state && state.reachable && state.alerts.length === 0 && (
-        <p className="mt-3 rounded-lg border border-[#0E7A5F]/20 bg-[#E6F4F0]/50 px-3 py-2 text-xs text-[#0B5D48]">
-          Monitor responded and reports 0 recorded alerts in its current window. (Single-host
-          simulated independence A02 applies.)
-        </p>
-      )}
+        {state && state.reachable && state.alerts.length === 0 && (
+          <p className="rounded-xl border border-[#0E7A5F]/20 bg-[#E6F4F0]/55 px-4 py-3 text-xs leading-relaxed text-[#0B5D48]">
+            {t.monitorHealthyNote}
+          </p>
+        )}
 
-      {state && state.reachable && state.alerts.length > 0 && (
-        <ul className="mt-3 space-y-2">
-          {state.alerts.map((a, idx) => (
-            <li
-              key={a.alert_id ?? `${a.alert_code}-${idx}`}
-              className={`rounded-lg border px-3 py-2 text-xs ${alertTone(a.alert_code)}`}
-            >
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="font-mono font-bold">{a.alert_code}</span>
-                {a.detected_at_utc && (
-                  <span className="font-mono text-[11px]">{a.detected_at_utc}</span>
+        {state && state.reachable && state.alerts.length > 0 && (
+          <ul className="space-y-2.5">
+            {state.alerts.map((a, idx) => (
+              <li
+                key={a.alert_id ?? `${a.alert_code}-${idx}`}
+                className={`rounded-xl border px-4 py-3 text-xs ${alertTone(a.alert_code)}`}
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span
+                      className={`inline-flex rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${alertPillTone(a.alert_code)}`}
+                    >
+                      {humanAlertLabel(a.alert_code)}
+                    </span>
+                    <span className="font-mono text-[11px] text-[#4A6178]">{a.alert_code}</span>
+                  </div>
+                  {a.detected_at_utc && (
+                    <span className="font-mono text-[11px] text-[#4A6178]">
+                      {a.detected_at_utc}
+                    </span>
+                  )}
+                </div>
+                {a.summary && <p className="mt-1.5 text-[#0F2942]">{a.summary}</p>}
+                {(a.org_id || a.record_ref) && (
+                  <p className="mt-1 font-mono text-[11px] text-[#4A6178]">
+                    {a.org_id ? `org=${a.org_id} ` : ""}
+                    {a.record_ref ? `ref=${a.record_ref}` : ""}
+                  </p>
                 )}
-              </div>
-              {a.summary && <p className="mt-1">{a.summary}</p>}
-              {(a.org_id || a.record_ref) && (
-                <p className="mt-1 font-mono text-[11px] opacity-90">
-                  {a.org_id ? `org=${a.org_id} ` : ""}
-                  {a.record_ref ? `ref=${a.record_ref}` : ""}
-                </p>
-              )}
-            </li>
-          ))}
-        </ul>
-      )}
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+
+      {/* Expandable Technical Info */}
+      <div className="mt-4 border-t border-[#E2E8F0] pt-3">
+        <button
+          type="button"
+          aria-expanded={techOpen}
+          onClick={() => setTechOpen((prev) => !prev)}
+          className="focus-ring flex w-full items-center justify-between text-left text-[11px] font-medium text-[#4A6178] hover:text-[#0F2942]"
+        >
+          <span>{t.technicalInfo}</span>
+          <span className="font-mono">{techOpen ? t.hideLabel : t.showLabel}</span>
+        </button>
+        {techOpen && (
+          <p className="mt-2 rounded-lg bg-[#F7F9FC] px-3 py-2 font-mono text-[11px] text-[#334E68]">
+            {technicalInfo}
+          </p>
+        )}
+      </div>
     </section>
   );
 };
 
 export const MonitorsView: React.FC = () => {
+  const { t } = useI18n();
   const [rmState, setRmState] = useState<MonitorFeedState | null>(null);
   const [lmState, setLmState] = useState<MonitorFeedState | null>(null);
   const [loading, setLoading] = useState(false);
@@ -180,53 +224,59 @@ export const MonitorsView: React.FC = () => {
   }, [refresh]);
 
   return (
-    <div className="space-y-5">
-      <section className="rounded-xl border border-[#E2E8F0] bg-white p-5 shadow-xs">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h2 className="text-lg font-semibold text-[#0F2942]">
-              Oversight &amp; Monitor Alerts (TB-3, Read-Only)
-            </h2>
-            <p className="text-xs text-[#334E68]">
-              Live read-only feed from Record Monitor (<span className="font-mono">COMP-09 / 8301</span>)
-              and 2nd Log Monitor (<span className="font-mono">COMP-10 / 8302</span>). Unreachable
-              monitors always display <strong>DEGRADED</strong> — never &ldquo;all clean&rdquo;.
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={() => void refresh()}
-            disabled={loading}
-            className="focus-ring rounded-lg bg-[#0F2942] px-4 py-2 text-xs font-semibold text-white hover:bg-[#193b5c] disabled:opacity-60"
-          >
-            {loading ? "Refreshing…" : "Refresh Monitors"}
-          </button>
+    <div className="mx-auto max-w-6xl space-y-8 px-4 py-10 md:py-14">
+      <section className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className="text-[26px] font-bold tracking-[-0.025em] text-[#0F2942] md:text-[34px]">
+            {t.auditTitle}
+          </h1>
+          <p className="mt-1.5 max-w-2xl text-sm leading-relaxed text-[#4A6178] md:text-base">
+            {t.auditSubtitle}{" "}
+            <strong className="text-[#991B1B]">{t.auditSubtitleUnavailable}</strong>.
+          </p>
         </div>
 
-        <div className="mt-3 flex flex-wrap gap-1.5">
-          {KNOWN_ALERT_BADGES.map((code) => (
+        <button
+          type="button"
+          onClick={() => void refresh()}
+          disabled={loading}
+          className="focus-ring inline-flex h-10 items-center rounded-lg bg-[#0F2942] px-4 text-xs font-semibold text-white transition-colors hover:bg-[#163656] disabled:opacity-60"
+        >
+          {loading ? t.auditRefreshingBtn : t.auditRefreshBtn}
+        </button>
+      </section>
+
+      <div className="grid gap-5 lg:grid-cols-2">
+        <MonitorPanel
+          title={t.rmTitle}
+          subtitle={t.rmSub}
+          technicalInfo="COMP-09 · Proxy /api/rm → local port 8301 (TB-3 read-only zone)"
+          state={rmState}
+        />
+        <MonitorPanel
+          title={t.lmTitle}
+          subtitle={t.lmSub}
+          technicalInfo="COMP-10 · Proxy /api/lm → local port 8302 (TB-3 read-only zone)"
+          state={lmState}
+        />
+      </div>
+
+      <section className="btl-card p-5">
+        <h2 className="mb-3 text-xs font-semibold uppercase tracking-wider text-[#4A6178]">
+          {t.whatMonitorsWatchFor}
+        </h2>
+        <div className="flex flex-wrap gap-2 text-xs">
+          {Object.entries(t.alertLabels).map(([code, label]) => (
             <span
               key={code}
-              className="rounded border border-[#E2E8F0] bg-[#F7F9FC] px-2 py-0.5 font-mono text-[11px] text-[#334E68]"
+              title={code}
+              className="rounded-full border border-[#E2E8F0] bg-[#F7F9FC] px-3 py-1 font-medium text-[#334E68]"
             >
-              {code}
+              {label}
             </span>
           ))}
         </div>
       </section>
-
-      <div className="grid gap-4 lg:grid-cols-2">
-        <MonitorPanel
-          title="COMP-09 · Record Monitor (8301)"
-          subtitle="Cross-checks TB-1 snapshots against TB-2 log commitments, HMAC tags, backdating & RTI 30d deadlines."
-          state={rmState}
-        />
-        <MonitorPanel
-          title="COMP-10 · 2nd Log Monitor (8302)"
-          subtitle="Compares TB-2 checkpoints against TB-3 witnesses for split views, consistency failures & 60s receipts."
-          state={lmState}
-        />
-      </div>
     </div>
   );
 };

@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { formatShortHash } from "../crypto/commitment";
 import type { VerificationResult } from "../crypto/types";
+import { useI18n } from "../i18n/I18nContext";
 
 interface ResultCardProps {
   result: VerificationResult;
@@ -10,9 +11,22 @@ interface ResultCardProps {
 
 function submissionClassStyle(cls: string): string {
   if (cls === "LATE_SUBMISSION" || cls === "BACKFILL") {
-    return "border-[#B45309]/40 bg-[#FEF3C7] text-[#92400E]";
+    return "bg-[#FEF3C7] text-[#92400E]";
   }
-  return "border-[#0E7A5F]/30 bg-[#E6F4F0] text-[#0E7A5F]";
+  return "bg-[#E6F4F0] text-[#0B5D48]";
+}
+
+function humanRecordType(raw: string | null): string {
+  if (!raw) return "Public Record";
+  return raw
+    .split("_")
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+    .join(" ");
+}
+
+function formatDateOnly(iso: string | null): string {
+  if (!iso) return "—";
+  return iso.slice(0, 10);
 }
 
 export const ResultCard: React.FC<ResultCardProps> = ({
@@ -20,7 +34,37 @@ export const ResultCard: React.FC<ResultCardProps> = ({
   keySourceLabel,
   isTestKeyset = false,
 }) => {
+  const { t } = useI18n();
   const [detailsOpen, setDetailsOpen] = useState(false);
+
+  const timingLabel = (cls: string) => {
+    if (cls === "LATE_SUBMISSION") return t.timingLate;
+    if (cls === "BACKFILL") return t.timingBackfill;
+    return t.timingOnTime;
+  };
+
+  const reasonHeadline = (code: string | null) => {
+    if (!code) return t.reasonGeneric;
+    switch (code) {
+      case "VC_PROOF_INVALID":
+      case "SIGNATURE_INVALID":
+      case "INVALID_SIGNATURES":
+      case "COMMITMENT_MISMATCH":
+        return t.reasonAltered;
+      case "WITNESS_QUORUM_NOT_MET":
+        return t.reasonQuorum;
+      case "INCLUSION_PROOF_INVALID":
+      case "INCOMPLETE_BUNDLE":
+        return t.reasonMissing;
+      case "VC_SIGNER_NOT_PINNED":
+      case "UNKNOWN_SIGNER_KEY":
+      case "ISSUER_NOT_PINNED":
+      case "KEY_REVOKED":
+        return t.reasonUntrustedKey;
+      default:
+        return t.reasonGeneric;
+    }
+  };
 
   if (!result.verified || !result.summary) {
     return (
@@ -28,9 +72,9 @@ export const ResultCard: React.FC<ResultCardProps> = ({
         data-testid="verification-result-card"
         data-verdict="NOT_VERIFIED"
         role="alert"
-        className="rounded-xl border-2 border-[#B91C1C] bg-white shadow-sm"
+        className="btl-reveal overflow-hidden rounded-2xl border border-[#B91C1C]/45 bg-white shadow-sm"
       >
-        <div className="flex flex-col gap-2 rounded-t-[10px] border-b border-[#B91C1C]/20 bg-[#FEE2E2] px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-col gap-3 border-b border-[#B91C1C]/20 bg-[#FEE2E2] px-6 py-5 sm:flex-row sm:items-start sm:justify-between">
           <div className="flex items-start gap-3">
             <svg
               aria-hidden="true"
@@ -44,45 +88,38 @@ export const ResultCard: React.FC<ResultCardProps> = ({
               <path d="M15 9l-6 6M9 9l6 6" strokeLinecap="round" />
             </svg>
             <div>
-              <h2 className="text-lg font-bold text-[#991B1B]">{result.headline}</h2>
-              <p className="mt-0.5 text-sm text-[#7F1D1D]">
-                {result.reasonMessage ??
-                  "The presented proof bundle did not satisfy offline cryptographic verification."}
+              <h2 className="text-lg font-bold tracking-tight text-[#991B1B]">
+                {t.verdictInvalid}
+              </h2>
+              <p className="mt-0.5 text-sm font-medium text-[#7F1D1D]">
+                {reasonHeadline(result.reasonCode)}
               </p>
             </div>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
-            {isTestKeyset && (
-              <span className="inline-flex w-fit shrink-0 rounded-full border border-[#B45309]/50 bg-[#FEF3C7] px-2.5 py-0.5 text-xs font-bold text-[#92400E]">
-                Test Vector Keyset — Not Live Trust Anchor
-              </span>
-            )}
-            {result.reasonCode && (
-              <span className="inline-flex w-fit shrink-0 rounded bg-[#B91C1C] px-2.5 py-1 font-mono text-xs font-semibold text-white">
-                {result.reasonCode}
-              </span>
-            )}
-          </div>
+
+          {isTestKeyset && (
+            <span
+              data-testid="result-test-keyset-badge"
+              className="inline-flex w-fit shrink-0 rounded-full border border-[#B45309]/40 bg-[#FEF3C7] px-3 py-1 text-xs font-semibold text-[#92400E]"
+            >
+              {t.testKeysetWarning}
+            </span>
+          )}
         </div>
 
-        <div className="space-y-4 p-5">
-          <p className="text-sm text-[#334E68]">
-            Fail-closed rule (C1): Without a complete, valid, witnessed proof bundle signed by
-            pinned keys, this verifier will <strong>never</strong> report a match.
-          </p>
+        <div className="space-y-4 px-6 py-5">
+          <p className="text-sm leading-relaxed text-[#334E68]">{t.invalidExplanation}</p>
 
           <div>
-            <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-[#334E68]">
-              Verification Checklist
+            <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-[#4A6178]">
+              {t.checksCompleted}
             </h3>
-            <ul className="space-y-1.5">
+            <ul className="divide-y divide-[#E2E8F0] rounded-xl border border-[#E2E8F0]">
               {result.checks.map((c) => (
                 <li
                   key={c.id}
-                  className={`flex flex-col gap-0.5 rounded-lg border px-3 py-2 text-sm sm:flex-row sm:items-center sm:justify-between ${
-                    c.status === "fail"
-                      ? "border-[#B91C1C]/30 bg-[#FEE2E2]/50 text-[#991B1B]"
-                      : "border-[#E2E8F0] bg-[#F7F9FC] text-[#334E68]"
+                  className={`flex flex-col gap-0.5 px-4 py-2.5 text-sm sm:flex-row sm:items-center sm:justify-between ${
+                    c.status === "fail" ? "bg-[#FEE2E2]/45 text-[#991B1B]" : "bg-white text-[#334E68]"
                   }`}
                 >
                   <span className="font-medium">{c.label}</span>
@@ -91,6 +128,38 @@ export const ResultCard: React.FC<ResultCardProps> = ({
               ))}
             </ul>
           </div>
+
+          <div className="rounded-xl border border-[#E2E8F0]">
+            <button
+              type="button"
+              aria-expanded={detailsOpen}
+              onClick={() => setDetailsOpen((prev) => !prev)}
+              className="focus-ring flex w-full items-center justify-between px-4 py-2.5 text-left text-xs font-semibold text-[#334E68] transition-colors hover:bg-[#F7F9FC] hover:text-[#0F2942]"
+            >
+              <span>{t.technicalProofDetails}</span>
+              <span className="font-mono text-[11px]">
+                {detailsOpen ? t.hideLabel : t.showLabel}
+              </span>
+            </button>
+            {detailsOpen && (
+              <div className="space-y-1.5 border-t border-[#E2E8F0] bg-[#F7F9FC] p-4 font-mono text-xs text-[#0F2942]">
+                <div>
+                  <span className="text-[#4A6178]">Verdict Code:</span> {result.verdict}
+                </div>
+                <div>
+                  <span className="text-[#4A6178]">Reason Code:</span>{" "}
+                  {result.reasonCode ?? "UNKNOWN"}
+                </div>
+                <div>
+                  <span className="text-[#4A6178]">Detail:</span> {result.reasonMessage ?? result.headline}
+                </div>
+                <div>
+                  <span className="text-[#4A6178]">Keyset:</span>{" "}
+                  {isTestKeyset ? "Golden Vector Test Keyset" : "Default Trust Keys (pinnedKeys.json)"}
+                </div>
+              </div>
+            )}
+          </div>
         </div>
       </section>
     );
@@ -98,8 +167,10 @@ export const ResultCard: React.FC<ResultCardProps> = ({
 
   const s = result.summary;
   const isStale = s.isStale;
-  const accentBorder = isStale ? "border-[#B45309]" : "border-[#0E7A5F]";
-  const headerBg = isStale ? "bg-[#FEF3C7] border-[#B45309]/25" : "bg-[#E6F4F0] border-[#0E7A5F]/20";
+  const accentBorder = isStale ? "border-[#B45309]/45" : "border-[#0E7A5F]/40";
+  const headerBg = isStale
+    ? "bg-[#FEF3C7] border-[#B45309]/20"
+    : "bg-[#E6F4F0] border-[#0E7A5F]/20";
   const headerText = isStale ? "text-[#92400E]" : "text-[#0B5D48]";
   const iconColor = isStale ? "text-[#B45309]" : "text-[#0E7A5F]";
 
@@ -108,10 +179,10 @@ export const ResultCard: React.FC<ResultCardProps> = ({
       data-testid="verification-result-card"
       data-verdict={result.verdict}
       aria-live="polite"
-      className={`rounded-xl border-2 ${accentBorder} bg-white shadow-sm`}
+      className={`btl-reveal overflow-hidden rounded-2xl border ${accentBorder} bg-white shadow-sm`}
     >
-      {/* Status Header */}
-      <div className={`rounded-t-[10px] border-b px-5 py-4 ${headerBg}`}>
+      {/* Band 1: Verdict Header */}
+      <div className={`border-b px-6 py-5 ${headerBg}`}>
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="flex items-start gap-3">
             {isStale ? (
@@ -123,10 +194,7 @@ export const ResultCard: React.FC<ResultCardProps> = ({
                 stroke="currentColor"
                 strokeWidth="2.2"
               >
-                <path
-                  d="M12 3L2 20h20L12 3z"
-                  strokeLinejoin="round"
-                />
+                <path d="M12 3L2 20h20L12 3z" strokeLinejoin="round" />
                 <path d="M12 9v4m0 4h.01" strokeLinecap="round" />
               </svg>
             ) : (
@@ -143,10 +211,11 @@ export const ResultCard: React.FC<ResultCardProps> = ({
               </svg>
             )}
             <div>
-              <h2 className={`text-lg font-bold ${headerText}`}>{result.headline}</h2>
-              <p className="mt-0.5 text-xs text-[#334E68]">
-                Keyset: <strong>{keySourceLabel}</strong> · Checked locally in browser (0 network
-                calls)
+              <h2 className={`text-lg font-bold tracking-tight ${headerText}`}>
+                {isStale ? t.verdictStale : t.verdictValid}
+              </h2>
+              <p className="mt-0.5 text-sm text-[#334E68]">
+                {humanRecordType(s.recordType)} · {s.issuerId}
               </p>
             </div>
           </div>
@@ -155,184 +224,186 @@ export const ResultCard: React.FC<ResultCardProps> = ({
             {isTestKeyset && (
               <span
                 data-testid="result-test-keyset-badge"
-                className="inline-flex rounded-full border border-[#B45309]/50 bg-[#FEF3C7] px-2.5 py-0.5 text-xs font-bold text-[#92400E]"
+                className="inline-flex rounded-full border border-[#B45309]/40 bg-[#FEF3C7] px-2.5 py-0.5 text-xs font-semibold text-[#92400E]"
               >
-                Test Vector Keyset — Not Live Trust Anchor
+                {t.testKeysetWarning}
               </span>
             )}
             <span
-              className={`inline-flex rounded-full border px-2.5 py-0.5 text-xs font-semibold ${submissionClassStyle(s.submissionClass)}`}
+              className={`inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium ${submissionClassStyle(s.submissionClass)}`}
             >
-              {s.submissionClass}
+              {timingLabel(s.submissionClass)}
             </span>
             {isStale && (
               <span
                 data-testid="stale-checkpoint-badge"
-                className="inline-flex rounded-full border border-[#B45309]/40 bg-[#FEF3C7] px-2.5 py-0.5 text-xs font-semibold text-[#92400E]"
+                className="inline-flex rounded-full border border-[#B45309]/35 bg-[#FEF3C7] px-2.5 py-0.5 text-xs font-semibold text-[#92400E]"
               >
-                Stale Checkpoint (&gt;24h)
+                {t.badgeStale}
               </span>
             )}
             {s.suspect && (
               <span
                 data-testid="suspect-badge"
-                className="inline-flex rounded-full border border-[#B45309]/40 bg-[#FEF3C7] px-2.5 py-0.5 text-xs font-semibold text-[#92400E]"
+                className="inline-flex rounded-full border border-[#B45309]/35 bg-[#FEF3C7] px-2.5 py-0.5 text-xs font-semibold text-[#92400E]"
               >
-                Suspect Key Window
+                {t.badgeSuspect}
               </span>
             )}
             {s.disputeState && s.disputeState !== "No Dispute" && (
               <span
                 data-testid="dispute-badge"
-                className="inline-flex rounded-full border border-[#B45309]/40 bg-[#FEF3C7] px-2.5 py-0.5 text-xs font-semibold text-[#92400E]"
+                className="inline-flex rounded-full border border-[#B45309]/35 bg-[#FEF3C7] px-2.5 py-0.5 text-xs font-semibold text-[#92400E]"
               >
-                Dispute: {s.disputeState}
+                {t.badgeDisputeOpen}
               </span>
             )}
           </div>
         </div>
       </div>
 
-      {/* Exact Mandatory Offline Wording (D6 v2) */}
-      <div className="space-y-5 p-5">
-        <div
-          data-testid="mandatory-offline-wording"
-          className="rounded-lg border border-[#334E68]/20 bg-[#F7F9FC] p-3.5 text-sm leading-relaxed text-[#0F2942]"
-        >
-          <p className="font-medium">{result.mandatoryOfflineWording}</p>
-        </div>
-
-        {/* Plain-Language Record Summary Grid */}
-        <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          <div className="rounded-lg border border-[#E2E8F0] p-3">
-            <dt className="text-xs font-medium text-[#334E68]">Issuer Attribution</dt>
-            <dd className="mt-1 text-sm font-semibold text-[#0F2942]">{s.issuerId}</dd>
+      {/* Band 2: Key Facts & Freshness + Mandatory Offline Wording */}
+      <div className="space-y-5 px-6 py-5">
+        <dl className="grid gap-x-6 gap-y-4 border-b border-[#E2E8F0] pb-5 sm:grid-cols-2 lg:grid-cols-3">
+          <div>
+            <dt className="text-xs font-medium text-[#4A6178]">{t.factIssuer}</dt>
+            <dd className="mt-0.5 text-sm font-semibold text-[#0F2942]">{s.issuerId}</dd>
           </div>
-          <div className="rounded-lg border border-[#E2E8F0] p-3">
-            <dt className="text-xs font-medium text-[#334E68]">Record Type &amp; Event</dt>
-            <dd className="mt-1 text-sm font-semibold text-[#0F2942]">
-              {s.recordType ?? s.eventType}
-              {s.recordVersion !== null ? ` (v${s.recordVersion})` : ""}
+          <div>
+            <dt className="text-xs font-medium text-[#4A6178]">{t.factDecisionDate}</dt>
+            <dd className="mt-0.5 text-sm font-semibold text-[#0F2942]">
+              {formatDateOnly(s.decisionTime)}
             </dd>
           </div>
-          <div className="rounded-lg border border-[#E2E8F0] p-3">
-            <dt className="text-xs font-medium text-[#334E68]">Checkpoint Age &amp; Date</dt>
-            <dd className="mt-1 text-sm font-semibold text-[#0F2942]">
-              {s.checkpointAgeHours}h old ·{" "}
-              <span className="font-mono text-xs font-normal">{s.checkpointDateUtc}</span>
+          <div>
+            <dt className="text-xs font-medium text-[#4A6178]">{t.factLoggedDate}</dt>
+            <dd className="mt-0.5 text-sm font-semibold text-[#0F2942]">
+              {formatDateOnly(s.acceptedAt ?? s.submissionTime)}
             </dd>
           </div>
-          <div className="rounded-lg border border-[#E2E8F0] p-3">
-            <dt className="text-xs font-medium text-[#334E68]">Decision Time (UTC)</dt>
-            <dd className="mt-1 font-mono text-xs text-[#0F2942]">{s.decisionTime ?? "—"}</dd>
+          <div>
+            <dt className="text-xs font-medium text-[#4A6178]">{t.factCheckpointAge}</dt>
+            <dd className="mt-0.5 text-sm font-semibold text-[#0F2942]">
+              {s.checkpointAgeHours}{t.ageHoursUnit}
+            </dd>
           </div>
-          <div className="rounded-lg border border-[#E2E8F0] p-3">
-            <dt className="text-xs font-medium text-[#334E68]">Submission Time (UTC)</dt>
-            <dd className="mt-1 font-mono text-xs text-[#0F2942]">{s.submissionTime ?? "—"}</dd>
-          </div>
-          <div className="rounded-lg border border-[#E2E8F0] p-3">
-            <dt className="text-xs font-medium text-[#334E68]">Accepted Time (UTC)</dt>
-            <dd className="mt-1 font-mono text-xs text-[#0F2942]">{s.acceptedAt ?? "—"}</dd>
-          </div>
-          <div className="rounded-lg border border-[#E2E8F0] p-3">
-            <dt className="text-xs font-medium text-[#334E68]">Coverage Start Date (ADR-05)</dt>
-            <dd className="mt-1 font-mono text-xs font-semibold text-[#0F2942]">
+          <div>
+            <dt className="text-xs font-medium text-[#4A6178]">{t.factTrackingStart}</dt>
+            <dd className="mt-0.5 text-sm font-semibold text-[#0F2942]">
               {s.coverageStartDate}
             </dd>
           </div>
-          <div className="rounded-lg border border-[#E2E8F0] p-3">
-            <dt className="text-xs font-medium text-[#334E68]">Witness Quorum (C2SP v1.1.0)</dt>
-            <dd className="mt-1 text-sm font-semibold text-[#0E7A5F]">
-              {s.verifiedWitnessNames.length} distinct verified ({s.verifiedWitnessNames.join(", ")})
-            </dd>
-          </div>
-          <div className="rounded-lg border border-[#E2E8F0] p-3">
-            <dt className="text-xs font-medium text-[#334E68]">Signer Roles</dt>
-            <dd className="mt-1 text-sm font-semibold text-[#0F2942]">
-              {s.signerRoles.join(" + ")}
+          <div>
+            <dt className="text-xs font-medium text-[#4A6178]">{t.factWitnessApprovals}</dt>
+            <dd className="mt-0.5 text-sm font-semibold text-[#0B5D48]">
+              {t.witnessCountFmt(s.verifiedWitnessNames.length)}
             </dd>
           </div>
         </dl>
 
-        {/* Check Summary Pills */}
-        <div>
-          <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-[#334E68]">
-            Cryptographic Checks Performed Offline
-          </h3>
-          <ul className="grid gap-1.5 sm:grid-cols-2">
-            {result.checks.map((c) => (
-              <li
-                key={c.id}
-                className={`flex items-start gap-2 rounded-lg border px-3 py-2 text-xs ${
-                  c.status === "warn"
-                    ? "border-[#B45309]/30 bg-[#FEF3C7]/60 text-[#92400E]"
-                    : "border-[#0E7A5F]/20 bg-[#E6F4F0]/50 text-[#0B5D48]"
-                }`}
-              >
-                <span className="mt-0.5 font-bold">
-                  {c.status === "warn" ? "!" : "✓"}
-                </span>
-                <span>
-                  <strong className="text-[#0F2942]">{c.label}:</strong> {c.detail}
-                </span>
-              </li>
-            ))}
-          </ul>
+        {/* Verbatim Mandatory Offline Wording (localized cleanly for hi/mr; exact verbatim EN) */}
+        <div
+          data-testid="mandatory-offline-wording"
+          className="rounded-xl border border-[#CBD5E1]/70 bg-[#F7F9FC] px-4 py-3.5 text-sm leading-relaxed text-[#0F2942]"
+        >
+          <p>{t.mandatoryOfflineWording(s.checkpointDateUtc)}</p>
         </div>
 
-        {/* Expandable Technical Proof Details Drawer */}
-        <div className="rounded-lg border border-[#E2E8F0]">
+        {/* Band 3: Collapsed Technical Proof Details Drawer */}
+        <div className="rounded-xl border border-[#E2E8F0]">
           <button
             type="button"
             aria-expanded={detailsOpen}
             onClick={() => setDetailsOpen((prev) => !prev)}
-            className="focus-ring flex w-full items-center justify-between px-4 py-2.5 text-left text-sm font-medium text-[#334E68] hover:bg-[#F7F9FC]"
+            className="focus-ring flex w-full items-center justify-between px-4 py-2.5 text-left text-xs font-semibold text-[#334E68] transition-colors hover:bg-[#F7F9FC] hover:text-[#0F2942]"
           >
-            <span>Technical Proof Details (hashes, leaf index, cosignatures)</span>
-            <span className="font-mono text-xs">{detailsOpen ? "Hide ▲" : "Show ▼"}</span>
+            <span>{t.technicalProofDetails}</span>
+            <span className="font-mono text-[11px]">
+              {detailsOpen ? t.hideLabel : t.showLabel}
+            </span>
           </button>
           {detailsOpen && (
-            <div className="space-y-2 border-t border-[#E2E8F0] bg-[#F7F9FC] p-4 font-mono text-xs text-[#0F2942]">
+            <div className="space-y-3 border-t border-[#E2E8F0] bg-[#F7F9FC] p-4 font-mono text-xs text-[#0F2942]">
               <div className="grid gap-2 sm:grid-cols-2">
                 <div>
-                  <span className="text-[#334E68]">Event ID:</span> {s.eventId}
+                  <span className="text-[#4A6178]">Verdict Enum:</span> {result.verdict}
                 </div>
                 <div>
-                  <span className="text-[#334E68]">Event Type:</span> {s.eventType}
+                  <span className="text-[#4A6178]">Submission Class:</span> {s.submissionClass}
+                </div>
+                <div>
+                  <span className="text-[#4A6178]">Event ID:</span> {s.eventId}
+                </div>
+                <div>
+                  <span className="text-[#4A6178]">Event Type:</span> {s.eventType}
                 </div>
                 <div className="break-all">
-                  <span className="text-[#334E68]">Record Ref:</span> {s.recordRef}
+                  <span className="text-[#4A6178]">Record Ref:</span> {s.recordRef}
                 </div>
                 <div>
-                  <span className="text-[#334E68]">Leaf Index / Tree Size:</span> {s.leafIndex} /{" "}
+                  <span className="text-[#4A6178]">Leaf Index / Tree Size:</span> {s.leafIndex} /{" "}
                   {s.treeSize} ({s.inclusionPathLength} sibling hashes)
                 </div>
-                <div className="break-all sm:col-span-2">
-                  <span className="text-[#334E68]">Log Origin:</span> {s.origin}
+                <div>
+                  <span className="text-[#4A6178]">Checkpoint UTC:</span> {s.checkpointDateUtc}
+                </div>
+                <div>
+                  <span className="text-[#4A6178]">Keyset Source:</span>{" "}
+                  {isTestKeyset
+                    ? "Golden Vector Test Keyset"
+                    : `${keySourceLabel} (pinnedKeys.json)`}
                 </div>
                 <div className="break-all sm:col-span-2">
-                  <span className="text-[#334E68]">Root Hash (b64):</span> {s.rootHashB64}
+                  <span className="text-[#4A6178]">Log Origin:</span> {s.origin}
                 </div>
                 <div className="break-all sm:col-span-2">
-                  <span className="text-[#334E68]">BTL:v1 Commitment:</span>{" "}
+                  <span className="text-[#4A6178]">Root Hash (b64):</span> {s.rootHashB64}
+                </div>
+                <div className="break-all sm:col-span-2">
+                  <span className="text-[#4A6178]">BTL:v1 Commitment:</span>{" "}
                   {s.commitment ?? "—"}
                 </div>
                 {s.holderPubkeySha256 && (
                   <div className="break-all sm:col-span-2">
-                    <span className="text-[#334E68]">Holder Key Hash:</span>{" "}
+                    <span className="text-[#4A6178]">holder_pubkey_sha256:</span>{" "}
                     {s.holderPubkeySha256}
                   </div>
                 )}
                 {s.uniquenessTag && (
                   <div className="break-all sm:col-span-2">
-                    <span className="text-[#334E68]">HMAC Uniqueness Tag:</span>{" "}
+                    <span className="text-[#4A6178]">HMAC Tag (truncated):</span>{" "}
                     {formatShortHash(s.uniquenessTag, 16)}
                   </div>
                 )}
                 <div className="break-all sm:col-span-2">
-                  <span className="text-[#334E68]">Signer Key IDs:</span>{" "}
+                  <span className="text-[#4A6178]">Signer Key IDs ({s.signerRoles.join(" + ")}):</span>{" "}
                   {s.signerKeyIds.join(", ")}
                 </div>
+                <div className="break-all sm:col-span-2">
+                  <span className="text-[#4A6178]">Witnesses (C2SP v1.1.0):</span>{" "}
+                  {s.verifiedWitnessNames.join(", ")}
+                </div>
+                {s.disputeState && s.disputeState !== "No Dispute" && (
+                  <div className="sm:col-span-2">
+                    <span className="text-[#4A6178]">Dispute State:</span> {s.disputeState}
+                  </div>
+                )}
+              </div>
+
+              <div className="border-t border-[#E2E8F0] pt-2.5">
+                <p className="mb-1.5 font-sans text-[11px] font-semibold uppercase tracking-wider text-[#4A6178]">
+                  Raw Offline Check Results
+                </p>
+                <ul className="space-y-1">
+                  {result.checks.map((c) => (
+                    <li key={c.id} className="text-[11px] text-[#334E68]">
+                      <span className={c.status === "warn" ? "text-[#92400E]" : "text-[#0B5D48]"}>
+                        [{c.status.toUpperCase()}]
+                      </span>{" "}
+                      <strong>{c.label}:</strong> {c.detail}
+                    </li>
+                  ))}
+                </ul>
               </div>
             </div>
           )}

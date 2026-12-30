@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 140" fill="none" role="img" aria-label="RTI record folder illustration">
+  <rect width="320" height="140" fill="#F7F9FC"/>
+  <path d="M0 116H320" stroke="#E2E8F0" stroke-width="1.5"/>
+  <!-- Subtle drafting grid dots -->
+  <circle cx="28" cy="24" r="1.5" fill="#E2E8F0"/>
+  <circle cx="52" cy="24" r="1.5" fill="#E2E8F0"/>
+  <circle cx="268" cy="24" r="1.5" fill="#E2E8F0"/>
+  <circle cx="292" cy="24" r="1.5" fill="#E2E8F0"/>
+  <!-- Folder back tab -->
+  <path d="M76 34C76 29.5817 79.5817 26 84 26H132L144 38H212C216.418 38 220 41.5817 220 46V110C220 114.418 216.418 118 212 118H84C79.5817 118 76 114.418 76 110V34Z" fill="#E2E8F0" stroke="#334E68" stroke-width="1.5"/>
+  <!-- Inner document card -->
+  <rect x="94" y="42" width="108" height="60" rx="5" fill="#FFFFFF" stroke="#0F2942" stroke-width="1.3"/>
+  <rect x="106" y="54" width="46" height="5" rx="2.5" fill="#0F2942" fill-opacity="0.7"/>
+  <rect x="106" y="65" width="76" height="4" rx="2" fill="#334E68" fill-opacity="0.3"/>
+  <!-- Folder front flap -->
+  <rect x="76" y="58" width="144" height="60" rx="8" fill="#FFFFFF" stroke="#0F2942" stroke-width="1.8"/>
+  <rect x="92" y="76" width="54" height="6" rx="3" fill="#0F2942"/>
+  <rect x="92" y="89" width="84" height="4" rx="2" fill="#334E68" fill-opacity="0.35"/>
+  <rect x="92" y="99" width="60" height="4" rx="2" fill="#334E68" fill-opacity="0.25"/>
+  <!-- Privacy lock icon (no text logged) -->
+  <rect x="184" y="82" width="22" height="18" rx="4" fill="#E6F4F0" stroke="#0E7A5F" stroke-width="1.6"/>
+  <path d="M189 82V78C189 74.6863 191.686 72 195 72C198.314 72 201 74.6863 201 78V82" stroke="#0E7A5F" stroke-width="1.6"/>
+  <circle cx="195" cy="91" r="2" fill="#0E7A5F"/>
+  <!-- 30-day clock indicator -->
+  <circle cx="232" cy="48" r="20" fill="#FEF3C7" stroke="#B45309" stroke-width="1.8"/>
+  <path d="M232 37V48L240 52" stroke="#B45309" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="232" y="81" text-anchor="middle" font-family="system-ui, sans-serif" font-size="9.5" font-weight="700" fill="#B45309">30d</text>
+</svg>

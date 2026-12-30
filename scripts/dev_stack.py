@@ -151,12 +151,19 @@ def build_pinned_keys_json(manifest: dict[str, Any]) -> dict[str, Any]:
 
 
 class ManagedServer:
-    """In-process daemon-thread Uvicorn server bound strictly to 127.0.0.1."""
+    """In-process daemon-thread Uvicorn server (loopback-only by default)."""
 
-    def __init__(self, name: str, app_factory: Callable[[], FastAPI], port: int) -> None:
+    def __init__(
+        self,
+        name: str,
+        app_factory: Callable[[], FastAPI],
+        port: int,
+        host: str = "127.0.0.1",
+    ) -> None:
         self.name = name
         self._app_factory = app_factory
         self.port = port
+        self.host = host
         self.app: FastAPI | None = None
         self._server: uvicorn.Server | None = None
         self._thread: threading.Thread | None = None
@@ -171,7 +178,7 @@ class ManagedServer:
         self.app = self._app_factory()
         cfg = uvicorn.Config(
             self.app,
-            host="127.0.0.1",
+            host=self.host,
             port=self.port,
             log_level="error",
             access_log=False,
@@ -373,7 +380,13 @@ class NativeBtlStack:
         finally:
             conn.close()
 
-    def start_all(self, *, pwa_dist: Path | None = None, pwa_port: int | None = None) -> None:
+    def start_all(
+        self,
+        *,
+        pwa_dist: Path | None = None,
+        pwa_port: int | None = None,
+        pwa_host: str = "127.0.0.1",
+    ) -> None:
         self.prepare_keys_and_core()
 
         op_pub = str(
@@ -553,6 +566,7 @@ class NativeBtlStack:
                 "tb4-pwa-gateway",
                 lambda: create_pwa_gateway_app(pwa_dist, proxy_map),
                 gp,
+                host=pwa_host,
             )
             self.pwa_gateway.start(ready_path="/")
 

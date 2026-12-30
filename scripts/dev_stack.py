@@ -493,6 +493,7 @@ class NativeBtlStack:
                 pinned_operator_pubkey_b64=op_pub,
                 pinned_witness_pubkeys=w_pubs,
                 reinstatement_allowed=reinst,
+                attack_lab_enabled=(svc == "tb1-rev"),
                 worker_poll_interval_sec=self.worker_poll_interval_sec,
             )
             dsrv = ManagedServer(

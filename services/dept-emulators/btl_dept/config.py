@@ -57,6 +57,7 @@ class DeptSettings(BaseModel):
     # Policy & SLA constants (single source from packages.btl_common.constants)
     coverage_start_date: str = "2026-12-30"
     reinstatement_allowed: bool = False
+    attack_lab_enabled: bool = False
     queue_age_alert_sec: int = QUEUE_AGE_ALERT_SEC
     inclusion_deadline_sec: int = INCLUSION_DEADLINE_SEC
     max_payload_bytes: int = MAX_PAYLOAD_BYTES
@@ -135,5 +136,6 @@ def load_dept_settings_from_env() -> DeptSettings:
         pinned_operator_pubkey_b64=op_pub,
         pinned_witness_pubkeys=witness_pubs,
         reinstatement_allowed=os.environ.get("BTL_REINSTATEMENT_ALLOWED", "0") == "1",
+        attack_lab_enabled=os.environ.get("BTL_ENABLE_ATTACK_LAB", "0") == "1",
         queue_age_alert_sec=int(os.environ.get("QUEUE_AGE_ALERT_SEC", str(QUEUE_AGE_ALERT_SEC))),
     )

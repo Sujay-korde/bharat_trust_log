@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { useI18n } from "../i18n/I18nContext";
+import { InsiderAttackLab } from "./InsiderAttackLab";
 
 interface MonitorAlert {
   alert_id?: string;
@@ -8,7 +9,12 @@ interface MonitorAlert {
   org_id?: string | null;
   record_ref?: string | null;
   event_id?: string | null;
+  leaf_index?: number | null;
+  checkpoint_size?: number | null;
+  mismatch_summary?: string;
   summary?: string;
+  evidence?: Record<string, unknown>;
+  created_at_utc?: string;
   detected_at_utc?: string;
 }
 
@@ -21,30 +27,42 @@ interface MonitorFeedState {
   disclaimer?: string | null;
 }
 
-function alertTone(code: string): string {
-  const c = code.toLowerCase();
-  if (
-    c.includes("tampered") ||
-    c.includes("deleted") ||
-    c.includes("split_view") ||
-    c.includes("receipt_timeout")
-  ) {
-    return "border-[#B91C1C]/35 bg-[#FEE2E2]/65 text-[#991B1B]";
-  }
-  return "border-[#B45309]/35 bg-[#FEF3C7]/65 text-[#92400E]";
+interface MonitorsViewProps {
+  onInspectProof?: (eventId: string | null, recordRef: string | null) => void;
 }
 
-function alertPillTone(code: string): string {
+function severityStyle(severity?: string, code = ""): string {
+  const s = (severity ?? "").toUpperCase();
   const c = code.toLowerCase();
   if (
-    c.includes("tampered") ||
-    c.includes("deleted") ||
-    c.includes("split_view") ||
-    c.includes("receipt_timeout")
+    s === "CRITICAL" ||
+    (!s &&
+      (c.includes("tampered") ||
+        c.includes("deleted") ||
+        c.includes("split_view") ||
+        c.includes("receipt_timeout")))
   ) {
     return "bg-[#B91C1C] text-white";
   }
+  if (s === "HIGH") return "bg-[#9A3412] text-white";
+  if (s === "INFO") return "bg-[#334E68] text-white";
   return "bg-[#B45309] text-white";
+}
+
+function alertCardTone(severity?: string, code = ""): string {
+  const s = (severity ?? "").toUpperCase();
+  const c = code.toLowerCase();
+  if (
+    s === "CRITICAL" ||
+    (!s &&
+      (c.includes("tampered") ||
+        c.includes("deleted") ||
+        c.includes("split_view") ||
+        c.includes("receipt_timeout")))
+  ) {
+    return "border-[#B91C1C]/35 bg-[#FEE2E2]/50 text-[#7F1D1D]";
+  }
+  return "border-[#B45309]/35 bg-[#FEF3C7]/55 text-[#78350F]";
 }
 
 async function fetchMonitor(basePath: string): Promise<MonitorFeedState> {
@@ -91,13 +109,109 @@ async function fetchMonitor(basePath: string): Promise<MonitorFeedState> {
   }
 }
 
+const AlertRow: React.FC<{
+  alert: MonitorAlert;
+  humanLabel: string;
+  onInspectProof?: ((eventId: string | null, recordRef: string | null) => void) | undefined;
+}> = ({ alert, humanLabel, onInspectProof }) => {
+  const [detailsOpen, setDetailsOpen] = useState(false);
+  const message = alert.mismatch_summary ?? alert.summary ?? "";
+  const timestamp = alert.created_at_utc ?? alert.detected_at_utc;
+  const elapsedDays =
+    typeof alert.evidence?.elapsed_days === "number" ? alert.evidence.elapsed_days : null;
+  const resolvedSeverity = alert.severity ?? "MEDIUM";
+
+  return (
+    <li
+      className={`btl-reveal rounded-xl border px-4 py-3 text-xs ${alertCardTone(resolvedSeverity, alert.alert_code)}`}
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <span
+            className={`inline-flex rounded px-2 py-0.5 text-[10px] font-bold tracking-wider ${severityStyle(resolvedSeverity, alert.alert_code)}`}
+          >
+            {resolvedSeverity.toUpperCase()}
+          </span>
+          <span className="inline-flex rounded-full border border-current/20 bg-white/80 px-2.5 py-0.5 text-[11px] font-bold text-[#0F2942]">
+            {humanLabel}
+          </span>
+        </div>
+        {timestamp && <span className="font-mono text-[11px] text-[#4A6178]">{timestamp}</span>}
+      </div>
+
+      {message && <p className="mt-2 leading-relaxed text-[#0F2942]">{message}</p>}
+
+      {elapsedDays !== null && (
+        <p className="mt-1.5 inline-flex items-center rounded-md bg-white/75 px-2 py-0.5 text-[11px] font-semibold text-[#92400E]">
+          {elapsedDays} days elapsed — 30-day statutory reference
+        </p>
+      )}
+
+      <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-current/15 pt-2">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-[11px] text-[#334E68]">
+          {alert.leaf_index !== null && alert.leaf_index !== undefined && (
+            <span>leaf #{alert.leaf_index}</span>
+          )}
+          {alert.event_id && <span>{alert.event_id}</span>}
+          {!alert.event_id && alert.record_ref && <span>{alert.record_ref}</span>}
+        </div>
+        <div className="flex items-center gap-2">
+          {(alert.event_id || alert.record_ref) && onInspectProof && (
+            <button
+              type="button"
+              onClick={() => onInspectProof(alert.event_id ?? null, alert.record_ref ?? null)}
+              className="focus-ring rounded-md border border-[#0F2942]/30 bg-white px-2.5 py-1 text-[11px] font-semibold text-[#0F2942] hover:bg-[#0F2942] hover:text-white"
+            >
+              Inspect Proof →
+            </button>
+          )}
+          <button
+            type="button"
+            aria-expanded={detailsOpen}
+            onClick={() => setDetailsOpen((prev) => !prev)}
+            className="focus-ring rounded-md px-2 py-1 text-[11px] font-semibold text-[#334E68] hover:bg-white/70 hover:text-[#0F2942]"
+          >
+            {detailsOpen ? "Hide Technical Details ▲" : "Technical Details ▼"}
+          </button>
+        </div>
+      </div>
+
+      {detailsOpen && (
+        <div className="btl-menu-drop mt-2 space-y-1.5 rounded-lg border border-[#D6E0EB] bg-white p-2.5 text-[11px] text-[#0F2942]">
+          <div className="flex flex-wrap gap-x-4 gap-y-1 font-mono">
+            <span>
+              <strong>code:</strong> {alert.alert_code}
+            </span>
+            {alert.org_id && (
+              <span>
+                <strong>org:</strong> {alert.org_id}
+              </span>
+            )}
+            {alert.record_ref && (
+              <span>
+                <strong>ref:</strong> {alert.record_ref}
+              </span>
+            )}
+          </div>
+          {alert.evidence && (
+            <pre className="max-h-36 overflow-auto rounded bg-[#F7F9FC] p-2 font-mono text-[10px]">
+              {JSON.stringify(alert.evidence, null, 2)}
+            </pre>
+          )}
+        </div>
+      )}
+    </li>
+  );
+};
+
 const MonitorPanel: React.FC<{
   title: string;
   subtitle: string;
   technicalInfo: string;
   accentClass: string;
   state: MonitorFeedState | null;
-}> = ({ title, subtitle, technicalInfo, accentClass, state }) => {
+  onInspectProof?: ((eventId: string | null, recordRef: string | null) => void) | undefined;
+}> = ({ title, subtitle, technicalInfo, accentClass, state, onInspectProof }) => {
   const { t } = useI18n();
   const [techOpen, setTechOpen] = useState(false);
 
@@ -117,8 +231,7 @@ const MonitorPanel: React.FC<{
         ? t.monitorAlertsBadge(state.alertCount)
         : t.monitorHealthyBadge;
 
-  const humanAlertLabel = (code: string) =>
-    t.alertLabels[code] ?? code.replaceAll("_", " ");
+  const humanAlertLabel = (code: string) => t.alertLabels[code] ?? code.replaceAll("_", " ");
 
   return (
     <section className={`btl-card flex flex-col border-t-4 ${accentClass} p-6`}>
@@ -151,41 +264,20 @@ const MonitorPanel: React.FC<{
         )}
 
         {state && state.reachable && state.alerts.length > 0 && (
-          <ul className="space-y-2.5">
+          <ul className="space-y-3">
             {state.alerts.map((a, idx) => (
-              <li
+              <AlertRow
                 key={a.alert_id ?? `${a.alert_code}-${idx}`}
-                className={`btl-reveal rounded-xl border px-4 py-3 text-xs ${alertTone(a.alert_code)}`}
-              >
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span
-                      className={`inline-flex rounded-full px-2.5 py-0.5 text-[11px] font-bold ${alertPillTone(a.alert_code)}`}
-                    >
-                      {humanAlertLabel(a.alert_code)}
-                    </span>
-                    <span className="font-mono text-[11px] text-[#4A6178]">{a.alert_code}</span>
-                  </div>
-                  {a.detected_at_utc && (
-                    <span className="font-mono text-[11px] text-[#4A6178]">
-                      {a.detected_at_utc}
-                    </span>
-                  )}
-                </div>
-                {a.summary && <p className="mt-1.5 text-[#0F2942]">{a.summary}</p>}
-                {(a.org_id || a.record_ref) && (
-                  <p className="mt-1 font-mono text-[11px] text-[#4A6178]">
-                    {a.org_id ? `org=${a.org_id} ` : ""}
-                    {a.record_ref ? `ref=${a.record_ref}` : ""}
-                  </p>
-                )}
-              </li>
+                alert={a}
+                humanLabel={humanAlertLabel(a.alert_code)}
+                onInspectProof={onInspectProof}
+              />
             ))}
           </ul>
         )}
       </div>
 
-      {/* Expandable Technical Info */}
+      {/* Expandable Technical Info (no internal port numbers) */}
       <div className="mt-4 border-t border-[#D6E0EB] pt-3">
         <button
           type="button"
@@ -206,7 +298,7 @@ const MonitorPanel: React.FC<{
   );
 };
 
-export const MonitorsView: React.FC = () => {
+export const MonitorsView: React.FC<MonitorsViewProps> = ({ onInspectProof }) => {
   const { t } = useI18n();
   const [rmState, setRmState] = useState<MonitorFeedState | null>(null);
   const [lmState, setLmState] = useState<MonitorFeedState | null>(null);
@@ -275,20 +367,22 @@ export const MonitorsView: React.FC = () => {
       </section>
 
       <div className="mx-auto max-w-6xl space-y-6 px-4 py-8 md:py-10">
-        {/* 3-Tile Bento Oversight Health Summary */}
+        {/* 3-Tile Bento Oversight Health Summary — Unified Sans-Serif Typography + tabular-nums */}
         <div className="grid gap-4 md:grid-cols-3">
           <div className={`btl-bento p-5 ${overallTone}`}>
             <div className="text-xs font-semibold uppercase tracking-wider opacity-80">
               {t.auditSummaryStatus}
             </div>
-            <div className="mt-2 text-lg font-bold">{overallLabel}</div>
+            <div className="mt-2 text-xl font-bold leading-snug tracking-tight">
+              {overallLabel}
+            </div>
           </div>
 
           <div className="btl-bento bg-white p-5">
             <div className="text-xs font-semibold uppercase tracking-wider text-[#4A6178]">
               {t.auditSummaryAlerts}
             </div>
-            <div className="mt-2 font-mono text-2xl font-bold text-[#0F2942]">
+            <div className="mt-2 text-2xl font-bold tracking-tight text-[#0F2942] tabular-nums">
               {!rmState && !lmState ? "—" : anyUnreachable ? `${totalAlerts}+` : totalAlerts}
             </div>
           </div>
@@ -297,10 +391,8 @@ export const MonitorsView: React.FC = () => {
             <div className="text-xs font-semibold uppercase tracking-wider text-[#4A6178]">
               {t.auditSummaryOnline}
             </div>
-            <div className="mt-2 flex items-center gap-2">
-              <span className="font-mono text-2xl font-bold text-[#0F2942]">
-                {!rmState && !lmState ? "—" : t.auditOnlineCountFmt(onlineCount)}
-              </span>
+            <div className="mt-2 text-2xl font-bold tracking-tight text-[#0F2942] tabular-nums">
+              {!rmState && !lmState ? "—" : t.auditOnlineCountFmt(onlineCount)}
             </div>
           </div>
         </div>
@@ -310,18 +402,23 @@ export const MonitorsView: React.FC = () => {
           <MonitorPanel
             title={t.rmTitle}
             subtitle={t.rmSub}
-            technicalInfo="COMP-09 · Proxy /api/rm → local port 8301 (TB-3 read-only zone)"
+            technicalInfo="COMP-09 · Same-origin read-only proxy /api/rm (isolated oversight zone)"
             accentClass="border-t-[#B45309]"
             state={rmState}
+            onInspectProof={onInspectProof}
           />
           <MonitorPanel
             title={t.lmTitle}
             subtitle={t.lmSub}
-            technicalInfo="COMP-10 · Proxy /api/lm → local port 8302 (TB-3 read-only zone)"
+            technicalInfo="COMP-10 · Same-origin read-only proxy /api/lm (isolated oversight zone)"
             accentClass="border-t-[#0F2942]"
             state={lmState}
+            onInspectProof={onInspectProof}
           />
         </div>
+
+        {/* Sandboxed Insider Attack Lab */}
+        <InsiderAttackLab />
 
         {/* Plain-language legend */}
         <section className="btl-card p-5">

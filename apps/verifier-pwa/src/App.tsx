@@ -32,6 +32,8 @@ function readInitialContrast(): boolean {
 export const App: React.FC = () => {
   const [activeTab, setActiveTab] = useState<AppTab>("verify");
   const [focusedDept, setFocusedDept] = useState<DeptSection | null>(null);
+  const [pendingLookupRef, setPendingLookupRef] = useState<string | null>(null);
+  const [pendingLookupEventId, setPendingLookupEventId] = useState<string | null>(null);
   const [pendingBundleJson, setPendingBundleJson] = useState<string | null>(null);
   const [aboutOpen, setAboutOpen] = useState(false);
   const [textScale, setTextScale] = useState<TextScale>(readInitialTextScale);
@@ -120,10 +122,28 @@ export const App: React.FC = () => {
             <DemoConsoleView
               isOnline={isConnected}
               focusSection={focusedDept}
+              initialLookupRef={pendingLookupRef}
+              initialLookupEventId={pendingLookupEventId}
+              onConsumeInitialLookup={() => {
+                setPendingLookupRef(null);
+                setPendingLookupEventId(null);
+              }}
               onVerifyBundle={handleVerifyBundleFromManage}
             />
           )}
-          {activeTab === "monitors" && <MonitorsView />}
+          {activeTab === "monitors" && (
+            <MonitorsView
+              onInspectProof={(eventId, recordRef) => {
+                setPendingLookupEventId(eventId);
+                setPendingLookupRef(recordRef);
+                setFocusedDept(null);
+                setActiveTab("demo");
+                if (typeof window !== "undefined" && typeof window.scrollTo === "function") {
+                  window.scrollTo({ top: 0, behavior: "smooth" });
+                }
+              }}
+            />
+          )}
         </div>
       </AppShell>
 

@@ -216,6 +216,157 @@ class OutboxAdapter:
             "idempotent": False,
         }
 
+    def issue_and_submit_sync(
+        self,
+        *,
+        record: DeptRecordRow,
+        envelope: dict[str, Any],
+        mock_inbox_handle: str | None = None,
+        inbox_summary: str | None = None,
+        queued_at: datetime | None = None,
+    ) -> dict[str, Any]:
+        """Validate outbound privacy, POST straight to TB-2, and commit Submitted on 2xx.
+
+        When TB-2 rejects with 4xx (e.g., 409 INVALID_TRANSITION / DUPLICATE_UNIQUENESS_TAG
+        or 422 BACKDATED_NORMAL_EVENT), raises ``DeptError`` carrying TB-2's exact HTTP status
+        and redacted ``error_code`` without committing partial rows locally.
+        """
+        canon_text = assert_outbound_privacy(
+            envelope,
+            forbidden_substrings=(record.nonce_b64, record.parcel_raw, mock_inbox_handle),
+        )
+        canonical_hash = hashlib.sha256(canon_text.encode("utf-8")).hexdigest()
+        now_iso = format_utc(queued_at or datetime.now(UTC))
+        event_id = str(envelope["id"])
+        source = str(envelope["source"])
+        base_url = self._settings.btl_core_url.rstrip("/")
+        url = f"{base_url}/v1/events"
+        if envelope.get("type") == "gov.record.dispute.resolved":
+            disp_id = envelope.get("data", {}).get("dispute_id", "")
+            if isinstance(disp_id, str) and disp_id:
+                url = f"{base_url}/v1/disputes/{disp_id}/resolve"
+
+        try:
+            with httpx.Client(
+                timeout=httpx.Timeout(self._settings.btl_timeout_sec),
+                transport=self._transport,
+            ) as client:
+                response = client.post(
+                    url,
+                    content=canon_text.encode("utf-8"),
+                    headers=self._auth_headers(),
+                )
+        except httpx.HTTPError as exc:
+            raise DeptError(
+                "CORE_UNAVAILABLE",
+                "Public log service is unreachable for synchronous submission.",
+                503,
+            ) from exc
+
+        if response.status_code not in {200, 202}:
+            err_code = f"HTTP_{response.status_code}"
+            err_msg = "Public log rejected the event."
+            try:
+                body = response.json()
+                if isinstance(body, dict):
+                    raw_code = body.get("error_code") or body.get("code")
+                    raw_msg = body.get("message")
+                    if isinstance(raw_code, str) and raw_code.strip():
+                        err_code = raw_code.strip()[:64]
+                    if isinstance(raw_msg, str) and raw_msg.strip():
+                        err_msg = raw_msg.strip()[:240]
+            except ValueError:
+                pass
+            raise DeptError(err_code, err_msg, response.status_code)
+
+        receipt_obj: dict[str, Any] | None = None
+        leaf_index: int | None = None
+        try:
+            body = response.json()
+            if isinstance(body, dict):
+                if isinstance(body.get("receipt"), dict):
+                    receipt_obj = body["receipt"]
+                if isinstance(body.get("leaf_index"), int):
+                    leaf_index = body["leaf_index"]
+        except ValueError:
+            receipt_obj = None
+
+        conn = connect_dept_db(self._store.db_path)
+        try:
+            with write_tx(conn):
+                existing = conn.execute(
+                    "SELECT event_id, state FROM dept_outbox WHERE source = ? AND event_id = ?;",
+                    (source, event_id),
+                ).fetchone()
+                if existing is None:
+                    self._store.insert_record_in_tx(conn, record)
+                    self._store.insert_outbox_in_tx(
+                        conn,
+                        OutboxRow(
+                            source=source,
+                            event_id=event_id,
+                            envelope_json=canon_text,
+                            canonical_hash=canonical_hash,
+                            state="Submitted",
+                            attempts=1,
+                            next_attempt_at_utc=now_iso,
+                            last_error_code=None,
+                            receipt_json=(
+                                json.dumps(receipt_obj, sort_keys=True)
+                                if receipt_obj is not None
+                                else None
+                            ),
+                            bundle_json=None,
+                            first_queued_at_utc=now_iso,
+                            record_ref=record.record_ref,
+                        ),
+                    )
+                    active_handle = mock_inbox_handle or self._store.get_contact_handle(
+                        conn, record.record_ref
+                    )
+                    if mock_inbox_handle is not None:
+                        self._store.upsert_contact_in_tx(conn, record.record_ref, mock_inbox_handle)
+                    if active_handle is not None:
+                        msg_id = hashlib.sha256(
+                            f"{event_id}:submitted:{active_handle}".encode()
+                        ).hexdigest()[:32]
+                        self._store.append_inbox_message_in_tx(
+                            conn,
+                            InboxMessageRow(
+                                msg_id=msg_id,
+                                mock_inbox_handle=active_handle,
+                                record_ref=record.record_ref,
+                                event_type=str(envelope["type"]),
+                                summary=(
+                                    inbox_summary
+                                    or f"Event {envelope['type']} accepted by public log."
+                                ),
+                                event_id=event_id,
+                                created_at_utc=now_iso,
+                            ),
+                        )
+        finally:
+            conn.close()
+
+        roles_signed = [
+            str(s.get("role"))
+            for s in envelope.get("signatures", [])
+            if isinstance(s, dict) and isinstance(s.get("role"), str)
+        ]
+        return {
+            "record_ref": record.record_ref,
+            "event_id": event_id,
+            "event_type": str(envelope["type"]),
+            "workflow_status": record.workflow_status,
+            "version": record.version,
+            "state": "Submitted",
+            "http_status": response.status_code,
+            "leaf_index": leaf_index,
+            "roles_signed": roles_signed,
+            "receipt": receipt_obj,
+            "idempotent": False,
+        }
+
     def _compute_backoff_sec(self, attempts: int, retry_after_header: str | None = None) -> float:
         base = min(
             self._settings.backoff_cap_sec,

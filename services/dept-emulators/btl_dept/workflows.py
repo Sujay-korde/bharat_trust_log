@@ -177,6 +177,29 @@ class DeptWorkflowService:
             "coverage_start_date": self._settings.coverage_start_date,
         }
 
+    def _dispatch(
+        self,
+        *,
+        record: DeptRecordRow,
+        envelope: dict[str, Any],
+        mock_inbox_handle: str | None = None,
+        inbox_summary: str | None = None,
+        sync_submit: bool = False,
+    ) -> dict[str, Any]:
+        if sync_submit:
+            return self._adapter.issue_and_submit_sync(
+                record=record,
+                envelope=envelope,
+                mock_inbox_handle=mock_inbox_handle,
+                inbox_summary=inbox_summary,
+            )
+        return self._adapter.issue_and_enqueue(
+            record=record,
+            envelope=envelope,
+            mock_inbox_handle=mock_inbox_handle,
+            inbox_summary=inbox_summary,
+        )
+
     def _require_latest(self, record_ref: str) -> DeptRecordRow:
         rec = self._store.get_latest_record(self._settings.org_id, record_ref)
         if rec is None or rec.linked_event_id is None:
@@ -198,6 +221,7 @@ class DeptWorkflowService:
         uniqueness_key: str | None = None,
         record_ref: str | None = None,
         event_id: str | None = None,
+        sync_submit: bool = False,
     ) -> dict[str, Any]:
         now_dt = datetime.now(UTC).replace(microsecond=0)
         dec_dt = decision_time or now_dt
@@ -271,11 +295,12 @@ class DeptWorkflowService:
             decision_time_utc=format_utc(dec_dt),
             linked_event_id=evt_id,
         )
-        return self._adapter.issue_and_enqueue(
+        return self._dispatch(
             record=row,
             envelope=envelope,
             mock_inbox_handle=mock_inbox_handle,
             inbox_summary=f"Synthetic {record_type} v1 issued (pending BTL proof).",
+            sync_submit=sync_submit,
         )
 
     def correct_certificate(
@@ -288,6 +313,7 @@ class DeptWorkflowService:
         submission_time: datetime | None = None,
         submission_class: str = "NORMAL",
         event_id: str | None = None,
+        sync_submit: bool = False,
     ) -> dict[str, Any]:
         prev = self._require_latest(record_ref)
         now_dt = datetime.now(UTC).replace(microsecond=0)
@@ -344,10 +370,11 @@ class DeptWorkflowService:
             decision_time_utc=format_utc(dec_dt),
             linked_event_id=evt_id,
         )
-        return self._adapter.issue_and_enqueue(
+        return self._dispatch(
             record=row,
             envelope=envelope,
             inbox_summary=f"Synthetic {prev.record_type} corrected to v{new_version}.",
+            sync_submit=sync_submit,
         )
 
     def revoke_certificate(
@@ -360,6 +387,7 @@ class DeptWorkflowService:
         submission_time: datetime | None = None,
         submission_class: str = "NORMAL",
         event_id: str | None = None,
+        sync_submit: bool = False,
     ) -> dict[str, Any]:
         prev = self._require_latest(record_ref)
         now_dt = datetime.now(UTC).replace(microsecond=0)
@@ -403,10 +431,11 @@ class DeptWorkflowService:
             decision_time_utc=format_utc(dec_dt),
             linked_event_id=evt_id,
         )
-        return self._adapter.issue_and_enqueue(
+        return self._dispatch(
             record=row,
             envelope=envelope,
             inbox_summary=f"Synthetic {prev.record_type} revoked ({revocation_reason_code}).",
+            sync_submit=sync_submit,
         )
 
     def reinstate_certificate(
@@ -419,6 +448,7 @@ class DeptWorkflowService:
         submission_time: datetime | None = None,
         submission_class: str = "NORMAL",
         event_id: str | None = None,
+        sync_submit: bool = False,
     ) -> dict[str, Any]:
         prev = self._require_latest(record_ref)
         now_dt = datetime.now(UTC).replace(microsecond=0)
@@ -463,10 +493,11 @@ class DeptWorkflowService:
             decision_time_utc=format_utc(dec_dt),
             linked_event_id=evt_id,
         )
-        return self._adapter.issue_and_enqueue(
+        return self._dispatch(
             record=row,
             envelope=envelope,
             inbox_summary=f"Synthetic {prev.record_type} reinstated ({reinstatement_reason_code}).",
+            sync_submit=sync_submit,
         )
 
     # ------------------------------------------------------------------
@@ -552,6 +583,7 @@ class DeptWorkflowService:
         decision_time: datetime | None = None,
         submission_time: datetime | None = None,
         event_id: str | None = None,
+        sync_submit: bool = False,
     ) -> dict[str, Any]:
         prev = self._require_latest(record_ref)
         now_dt = datetime.now(UTC).replace(microsecond=0)
@@ -594,10 +626,11 @@ class DeptWorkflowService:
             decision_time_utc=format_utc(dec_dt),
             linked_event_id=evt_id,
         )
-        return self._adapter.issue_and_enqueue(
+        return self._dispatch(
             record=row,
             envelope=envelope,
             inbox_summary=f"Dispute {dispute_id} resolved ({outcome_code}).",
+            sync_submit=sync_submit,
         )
 
     # ------------------------------------------------------------------
@@ -618,6 +651,7 @@ class DeptWorkflowService:
         event_id: str | None,
         mock_inbox_handle: str | None = None,
         is_initial: bool = False,
+        sync_submit: bool = False,
     ) -> dict[str, Any]:
         now_dt = datetime.now(UTC).replace(microsecond=0)
         sub_dt = submission_time or now_dt
@@ -656,11 +690,12 @@ class DeptWorkflowService:
             decision_time_utc=format_utc(decision_time),
             linked_event_id=evt_id,
         )
-        return self._adapter.issue_and_enqueue(
+        return self._dispatch(
             record=row,
             envelope=envelope,
             mock_inbox_handle=mock_inbox_handle,
             inbox_summary=f"RTI step {event_type} queued.",
+            sync_submit=sync_submit,
         )
 
     def receive_rti_application(
@@ -674,6 +709,7 @@ class DeptWorkflowService:
         submission_class: str = "NORMAL",
         record_ref: str | None = None,
         event_id: str | None = None,
+        sync_submit: bool = False,
     ) -> dict[str, Any]:
         dec_dt = decision_time or datetime.now(UTC).replace(microsecond=0)
         ref = record_ref or _new_record_ref("rti")
@@ -717,11 +753,12 @@ class DeptWorkflowService:
             decision_time_utc=format_utc(dec_dt),
             linked_event_id=evt_id,
         )
-        return self._adapter.issue_and_enqueue(
+        return self._dispatch(
             record=row,
             envelope=envelope,
             mock_inbox_handle=mock_inbox_handle,
             inbox_summary="RTI application received (opaque commitment only in BTL).",
+            sync_submit=sync_submit,
         )
 
     def assign_rti(
@@ -732,6 +769,7 @@ class DeptWorkflowService:
         decision_time: datetime | None = None,
         submission_class: str = "NORMAL",
         event_id: str | None = None,
+        sync_submit: bool = False,
     ) -> dict[str, Any]:
         prev = self._require_latest(record_ref)
         dec_dt = decision_time or datetime.now(UTC).replace(microsecond=0)
@@ -750,6 +788,7 @@ class DeptWorkflowService:
             submission_time=dec_dt,
             submission_class=submission_class,
             event_id=event_id,
+            sync_submit=sync_submit,
         )
 
     def transfer_rti(
@@ -761,6 +800,7 @@ class DeptWorkflowService:
         decision_time: datetime | None = None,
         submission_class: str = "NORMAL",
         event_id: str | None = None,
+        sync_submit: bool = False,
     ) -> dict[str, Any]:
         prev = self._require_latest(record_ref)
         dec_dt = decision_time or datetime.now(UTC).replace(microsecond=0)
@@ -781,6 +821,7 @@ class DeptWorkflowService:
             submission_time=dec_dt,
             submission_class=submission_class,
             event_id=event_id,
+            sync_submit=sync_submit,
         )
 
     def issue_rti_response(
@@ -791,6 +832,7 @@ class DeptWorkflowService:
         decision_time: datetime | None = None,
         submission_class: str = "NORMAL",
         event_id: str | None = None,
+        sync_submit: bool = False,
     ) -> dict[str, Any]:
         prev = self._require_latest(record_ref)
         now_dt = datetime.now(UTC).replace(microsecond=0)
@@ -833,7 +875,12 @@ class DeptWorkflowService:
             decision_time_utc=format_utc(dec_dt),
             linked_event_id=evt_id,
         )
-        return self._adapter.issue_and_enqueue(record=row, envelope=envelope)
+        return self._dispatch(
+            record=row,
+            envelope=envelope,
+            inbox_summary="RTI response issued (opaque commitment only in BTL).",
+            sync_submit=sync_submit,
+        )
 
     def supplement_rti_response(
         self,
@@ -844,6 +891,7 @@ class DeptWorkflowService:
         decision_time: datetime | None = None,
         submission_class: str = "NORMAL",
         event_id: str | None = None,
+        sync_submit: bool = False,
     ) -> dict[str, Any]:
         prev = self._require_latest(record_ref)
         now_dt = datetime.now(UTC).replace(microsecond=0)
@@ -886,7 +934,12 @@ class DeptWorkflowService:
             decision_time_utc=format_utc(dec_dt),
             linked_event_id=evt_id,
         )
-        return self._adapter.issue_and_enqueue(record=row, envelope=envelope)
+        return self._dispatch(
+            record=row,
+            envelope=envelope,
+            inbox_summary=f"RTI supplementary response v{response_version} queued.",
+            sync_submit=sync_submit,
+        )
 
     def receive_rti_appeal(
         self,
@@ -897,6 +950,7 @@ class DeptWorkflowService:
         decision_time: datetime | None = None,
         submission_class: str = "NORMAL",
         event_id: str | None = None,
+        sync_submit: bool = False,
     ) -> dict[str, Any]:
         prev = self._require_latest(record_ref)
         dec_dt = decision_time or datetime.now(UTC).replace(microsecond=0)
@@ -917,6 +971,7 @@ class DeptWorkflowService:
             submission_time=dec_dt,
             submission_class=submission_class,
             event_id=event_id,
+            sync_submit=sync_submit,
         )
 
     def decide_rti_appeal(
@@ -928,6 +983,7 @@ class DeptWorkflowService:
         decision_time: datetime | None = None,
         submission_class: str = "NORMAL",
         event_id: str | None = None,
+        sync_submit: bool = False,
     ) -> dict[str, Any]:
         prev = self._require_latest(record_ref)
         now_dt = datetime.now(UTC).replace(microsecond=0)
@@ -970,7 +1026,12 @@ class DeptWorkflowService:
             decision_time_utc=format_utc(dec_dt),
             linked_event_id=evt_id,
         )
-        return self._adapter.issue_and_enqueue(record=row, envelope=envelope)
+        return self._dispatch(
+            record=row,
+            envelope=envelope,
+            inbox_summary=f"RTI appeal decided ({outcome_code}).",
+            sync_submit=sync_submit,
+        )
 
     # ------------------------------------------------------------------
     # Mahabhumi / e-Ferfar-style synthetic land mutation workflows
@@ -991,6 +1052,7 @@ class DeptWorkflowService:
         event_id: str | None = None,
         mock_inbox_handle: str | None = None,
         is_initial: bool = False,
+        sync_submit: bool = False,
     ) -> dict[str, Any]:
         now_dt = datetime.now(UTC).replace(microsecond=0)
         sub_dt = submission_time or now_dt
@@ -1030,11 +1092,12 @@ class DeptWorkflowService:
             decision_time_utc=format_utc(decision_time),
             linked_event_id=evt_id,
         )
-        return self._adapter.issue_and_enqueue(
+        return self._dispatch(
             record=row,
             envelope=envelope,
             mock_inbox_handle=mock_inbox_handle,
             inbox_summary=f"Land step {event_type} queued.",
+            sync_submit=sync_submit,
         )
 
     def register_deed(
@@ -1048,6 +1111,7 @@ class DeptWorkflowService:
         submission_class: str = "NORMAL",
         record_ref: str | None = None,
         event_id: str | None = None,
+        sync_submit: bool = False,
     ) -> dict[str, Any]:
         dec_dt = decision_time or datetime.now(UTC).replace(microsecond=0)
         ref = record_ref or _new_record_ref("land")
@@ -1069,6 +1133,7 @@ class DeptWorkflowService:
             event_id=event_id,
             mock_inbox_handle=mock_inbox_handle,
             is_initial=True,
+            sync_submit=sync_submit,
         )
 
     def initiate_mutation(
@@ -1079,6 +1144,7 @@ class DeptWorkflowService:
         decision_time: datetime | None = None,
         submission_class: str = "NORMAL",
         event_id: str | None = None,
+        sync_submit: bool = False,
     ) -> dict[str, Any]:
         prev = self._require_latest(record_ref)
         dec_dt = decision_time or datetime.now(UTC).replace(microsecond=0)
@@ -1097,6 +1163,7 @@ class DeptWorkflowService:
             decision_time=dec_dt,
             submission_class=submission_class,
             event_id=event_id,
+            sync_submit=sync_submit,
         )
 
     def issue_notice(
@@ -1106,6 +1173,7 @@ class DeptWorkflowService:
         decision_time: datetime | None = None,
         submission_class: str = "NORMAL",
         event_id: str | None = None,
+        sync_submit: bool = False,
     ) -> dict[str, Any]:
         prev = self._require_latest(record_ref)
         dec_dt = decision_time or datetime.now(UTC).replace(microsecond=0)
@@ -1124,6 +1192,7 @@ class DeptWorkflowService:
             decision_time=dec_dt,
             submission_class=submission_class,
             event_id=event_id,
+            sync_submit=sync_submit,
         )
 
     def serve_notice(
@@ -1133,6 +1202,7 @@ class DeptWorkflowService:
         decision_time: datetime | None = None,
         submission_class: str = "NORMAL",
         event_id: str | None = None,
+        sync_submit: bool = False,
     ) -> dict[str, Any]:
         prev = self._require_latest(record_ref)
         dec_dt = decision_time or datetime.now(UTC).replace(microsecond=0)
@@ -1151,6 +1221,7 @@ class DeptWorkflowService:
             decision_time=dec_dt,
             submission_class=submission_class,
             event_id=event_id,
+            sync_submit=sync_submit,
         )
 
     def record_objection(
@@ -1161,6 +1232,7 @@ class DeptWorkflowService:
         decision_time: datetime | None = None,
         submission_class: str = "NORMAL",
         event_id: str | None = None,
+        sync_submit: bool = False,
     ) -> dict[str, Any]:
         prev = self._require_latest(record_ref)
         dec_dt = decision_time or datetime.now(UTC).replace(microsecond=0)
@@ -1179,6 +1251,7 @@ class DeptWorkflowService:
             decision_time=dec_dt,
             submission_class=submission_class,
             event_id=event_id,
+            sync_submit=sync_submit,
         )
 
     def certify_mutation(
@@ -1188,6 +1261,7 @@ class DeptWorkflowService:
         decision_time: datetime | None = None,
         submission_class: str = "NORMAL",
         event_id: str | None = None,
+        sync_submit: bool = False,
     ) -> dict[str, Any]:
         prev = self._require_latest(record_ref)
         dec_dt = decision_time or datetime.now(UTC).replace(microsecond=0)
@@ -1206,6 +1280,7 @@ class DeptWorkflowService:
             decision_time=dec_dt,
             submission_class=submission_class,
             event_id=event_id,
+            sync_submit=sync_submit,
         )
 
     def update_ror(
@@ -1217,6 +1292,7 @@ class DeptWorkflowService:
         decision_time: datetime | None = None,
         submission_class: str = "NORMAL",
         event_id: str | None = None,
+        sync_submit: bool = False,
     ) -> dict[str, Any]:
         prev = self._require_latest(record_ref)
         dec_dt = decision_time or datetime.now(UTC).replace(microsecond=0)
@@ -1238,6 +1314,7 @@ class DeptWorkflowService:
             decision_time=dec_dt,
             submission_class=submission_class,
             event_id=event_id,
+            sync_submit=sync_submit,
         )
 
     def correct_mutation(
@@ -1248,6 +1325,7 @@ class DeptWorkflowService:
         decision_time: datetime | None = None,
         submission_class: str = "NORMAL",
         event_id: str | None = None,
+        sync_submit: bool = False,
     ) -> dict[str, Any]:
         prev = self._require_latest(record_ref)
         dec_dt = decision_time or datetime.now(UTC).replace(microsecond=0)
@@ -1267,4 +1345,5 @@ class DeptWorkflowService:
             decision_time=dec_dt,
             submission_class=submission_class,
             event_id=event_id,
+            sync_submit=sync_submit,
         )

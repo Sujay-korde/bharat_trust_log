@@ -7,7 +7,62 @@ interface ResultCardProps {
   result: VerificationResult;
   keySourceLabel: string;
   isTestKeyset?: boolean;
+  headingRef?: React.RefObject<HTMLHeadingElement | null>;
 }
+
+const CheckStatusIcon: React.FC<{ status: "pass" | "fail" | "warn" | "skip" }> = ({ status }) => {
+  if (status === "pass") {
+    return (
+      <span
+        data-testid="check-icon-pass"
+        aria-label="Passed"
+        className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#E6F4F0] text-[#0E7A5F]"
+      >
+        <svg aria-hidden="true" className="h-3.5 w-3.5" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2.6">
+          <path d="M4.5 10.5l3.5 3.5 7.5-8" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      </span>
+    );
+  }
+  if (status === "warn") {
+    return (
+      <span
+        data-testid="check-icon-warn"
+        aria-label="Warning"
+        className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#FEF3C7] text-[#B45309]"
+      >
+        <svg aria-hidden="true" className="h-3.5 w-3.5" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2.3">
+          <path d="M10 3l7.5 13h-15L10 3z" strokeLinejoin="round" />
+          <path d="M10 8v3.5m0 2.5h.01" strokeLinecap="round" />
+        </svg>
+      </span>
+    );
+  }
+  if (status === "fail") {
+    return (
+      <span
+        data-testid="check-icon-fail"
+        aria-label="Failed"
+        className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#FEE2E2] text-[#B91C1C]"
+      >
+        <svg aria-hidden="true" className="h-3.5 w-3.5" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2.6">
+          <path d="M6 6l8 8M14 6l-8 8" strokeLinecap="round" />
+        </svg>
+      </span>
+    );
+  }
+  return (
+    <span
+      data-testid="check-icon-skip"
+      aria-label="Skipped"
+      className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#E2E8F0] text-[#4A6178]"
+    >
+      <svg aria-hidden="true" className="h-3 w-3" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2.4">
+        <path d="M5 10h10" strokeLinecap="round" />
+      </svg>
+    </span>
+  );
+};
 
 function submissionClassStyle(cls: string): string {
   if (cls === "LATE_SUBMISSION" || cls === "BACKFILL") {
@@ -33,6 +88,7 @@ export const ResultCard: React.FC<ResultCardProps> = ({
   result,
   keySourceLabel,
   isTestKeyset = false,
+  headingRef,
 }) => {
   const { t } = useI18n();
   const [detailsOpen, setDetailsOpen] = useState(false);
@@ -48,17 +104,22 @@ export const ResultCard: React.FC<ResultCardProps> = ({
     switch (code) {
       case "VC_PROOF_INVALID":
       case "SIGNATURE_INVALID":
+      case "EVENT_SIGNATURE_INVALID":
       case "INVALID_SIGNATURES":
       case "COMMITMENT_MISMATCH":
         return t.reasonAltered;
       case "WITNESS_QUORUM_NOT_MET":
         return t.reasonQuorum;
+      case "MISSING_INCLUSION_PROOF":
       case "INCLUSION_PROOF_INVALID":
+      case "MALFORMED_MERKLE_PROOF":
       case "INCOMPLETE_BUNDLE":
         return t.reasonMissing;
       case "VC_SIGNER_NOT_PINNED":
       case "UNKNOWN_SIGNER_KEY":
+      case "UNKNOWN_ISSUER_KEY":
       case "ISSUER_NOT_PINNED":
+      case "ISSUER_KEY_REVOKED":
       case "KEY_REVOKED":
         return t.reasonUntrustedKey;
       default:
@@ -88,7 +149,11 @@ export const ResultCard: React.FC<ResultCardProps> = ({
               <path d="M15 9l-6 6M9 9l6 6" strokeLinecap="round" />
             </svg>
             <div>
-              <h2 className="text-lg font-bold tracking-tight text-[#991B1B]">
+              <h2
+                ref={headingRef}
+                tabIndex={-1}
+                className="text-lg font-bold tracking-tight text-[#991B1B] focus:outline-none"
+              >
                 {t.verdictInvalid}
               </h2>
               <p className="mt-0.5 text-sm font-medium text-[#7F1D1D]">
@@ -115,17 +180,29 @@ export const ResultCard: React.FC<ResultCardProps> = ({
               {t.checksCompleted}
             </h3>
             <ul className="divide-y divide-[#E2E8F0] rounded-xl border border-[#E2E8F0]">
-              {result.checks.map((c) => (
-                <li
-                  key={c.id}
-                  className={`flex flex-col gap-0.5 px-4 py-2.5 text-sm sm:flex-row sm:items-center sm:justify-between ${
-                    c.status === "fail" ? "bg-[#FEE2E2]/45 text-[#991B1B]" : "bg-white text-[#334E68]"
-                  }`}
-                >
-                  <span className="font-medium">{c.label}</span>
-                  <span className="text-xs">{c.detail}</span>
-                </li>
-              ))}
+              {result.checks.map((c) => {
+                const rowClass =
+                  c.status === "fail"
+                    ? "bg-[#FEE2E2]/45 text-[#991B1B]"
+                    : c.status === "warn"
+                      ? "bg-[#FEF3C7]/45 text-[#92400E]"
+                      : c.status === "pass"
+                        ? "bg-[#E6F4F0]/30 text-[#0B5D48]"
+                        : "bg-[#F8FAFC] text-[#4A6178]";
+                return (
+                  <li
+                    key={c.id}
+                    data-check-status={c.status}
+                    className={`flex flex-col gap-1 px-4 py-2.5 text-sm sm:flex-row sm:items-center sm:justify-between ${rowClass}`}
+                  >
+                    <span className="flex items-center gap-2 font-medium">
+                      <CheckStatusIcon status={c.status} />
+                      <span>{c.label}</span>
+                    </span>
+                    <span className="pl-7 text-xs sm:pl-0 sm:text-right">{c.detail}</span>
+                  </li>
+                );
+              })}
             </ul>
           </div>
 
@@ -211,7 +288,11 @@ export const ResultCard: React.FC<ResultCardProps> = ({
               </svg>
             )}
             <div>
-              <h2 className={`text-lg font-bold tracking-tight ${headerText}`}>
+              <h2
+                ref={headingRef}
+                tabIndex={-1}
+                className={`text-lg font-bold tracking-tight ${headerText} focus:outline-none`}
+              >
                 {isStale ? t.verdictStale : t.verdictValid}
               </h2>
               <p className="mt-0.5 text-sm text-[#334E68]">
@@ -284,7 +365,30 @@ export const ResultCard: React.FC<ResultCardProps> = ({
           <div>
             <dt className="text-xs font-medium text-[#4A6178]">{t.factCheckpointAge}</dt>
             <dd className="mt-0.5 text-sm font-semibold text-[#0F2942]">
-              {s.checkpointAgeHours}{t.ageHoursUnit}
+              {s.isSimulatedStale ? (
+                <>
+                  <span className="text-[#92400E]">
+                    Simulated: &gt;{s.staleThresholdHours}h old (threshold: {s.staleThresholdHours}h)
+                  </span>
+                  <span className="mt-0.5 block text-xs font-normal text-[#4A6178]">
+                    Actual age: {s.checkpointAgeHours}
+                    {t.ageHoursUnit}
+                    {s.isPinnedReferenceClock ? " (pinned fixture clock)" : ""} ·{" "}
+                    {s.checkpointDateUtc}
+                  </span>
+                </>
+              ) : (
+                <>
+                  <span>
+                    {s.checkpointAgeHours}
+                    {t.ageHoursUnit}
+                    {s.isPinnedReferenceClock ? " (pinned fixture clock)" : ""}
+                  </span>
+                  <span className="mt-0.5 block text-xs font-normal text-[#4A6178]">
+                    Saved checkpoint: {s.checkpointDateUtc}
+                  </span>
+                </>
+              )}
             </dd>
           </div>
           <div>
@@ -397,7 +501,17 @@ export const ResultCard: React.FC<ResultCardProps> = ({
                 <ul className="space-y-1">
                   {result.checks.map((c) => (
                     <li key={c.id} className="text-[11px] text-[#334E68]">
-                      <span className={c.status === "warn" ? "text-[#92400E]" : "text-[#0B5D48]"}>
+                      <span
+                        className={
+                          c.status === "fail"
+                            ? "text-[#991B1B]"
+                            : c.status === "warn"
+                              ? "text-[#92400E]"
+                              : c.status === "pass"
+                                ? "text-[#0B5D48]"
+                                : "text-[#4A6178]"
+                        }
+                      >
                         [{c.status.toUpperCase()}]
                       </span>{" "}
                       <strong>{c.label}:</strong> {c.detail}

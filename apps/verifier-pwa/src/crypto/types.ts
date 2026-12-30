@@ -131,6 +131,8 @@ export interface VerifyBundleOptions {
   staleThresholdHours?: number;
   /** Demo override toggle (ADR-06 / FS-12): marks checkpoint stale without altering crypto proof. */
   simulateStale?: boolean;
+  /** True when evaluating a bundled test fixture against its pinned reference clock. */
+  isPinnedReferenceClock?: boolean;
   /** Optional raw record document bytes/object to verify BTL:v1 commitment against. */
   recordDoc?: Uint8Array | Record<string, unknown> | unknown[];
   /** Optional verified key registry snapshot overriding active/revoked status at leaf_index. */
@@ -162,6 +164,9 @@ export interface VerifiedSummary {
   checkpointDateUtc: string;
   checkpointAgeHours: number;
   isStale: boolean;
+  isPinnedReferenceClock: boolean;
+  isSimulatedStale: boolean;
+  staleThresholdHours: number;
   suspect: boolean;
   disputeState: string | null;
   verifiedWitnessNames: string[];

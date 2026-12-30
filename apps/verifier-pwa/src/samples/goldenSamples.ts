@@ -1,4 +1,5 @@
 import goldenRaw from "./goldenVectorFixture.json";
+import negativeRaw from "./negativeVectorFixtures.json";
 import type { PinnedKeyStore, ProofBundleDm12 } from "../crypto/types";
 
 export const GOLDEN_TIMESTAMP_UNIX: number = goldenRaw.c2sp_v110.timestamp_unix;
@@ -73,16 +74,12 @@ export function getTamperedCommitmentBundle(): ProofBundleDm12 {
   return b;
 }
 
-export function getUnloggedMissingProofBundle(): Record<string, unknown> {
-  const b = getGoldenSampleBundle() as unknown as Record<string, unknown>;
-  b.inclusion_proof_b64 = [];
-  const cp = b.checkpoint as Record<string, unknown>;
-  cp.witness_cosignatures = [];
-  return b;
+export function getUnloggedMissingProofBundle(): ProofBundleDm12 {
+  return JSON.parse(
+    JSON.stringify(negativeRaw.missing_inclusion_proof_bundle)
+  ) as ProofBundleDm12;
 }
 
 export function getSingleWitnessBundle(): ProofBundleDm12 {
-  const b = getGoldenSampleBundle();
-  b.checkpoint.witness_cosignatures = b.checkpoint.witness_cosignatures.slice(0, 1);
-  return b;
+  return JSON.parse(JSON.stringify(negativeRaw.single_witness_bundle)) as ProofBundleDm12;
 }

@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import type { ConnectivityState } from "../hooks/useLogConnectivity";
 import { useI18n } from "../i18n/I18nContext";
 import type { Lang } from "../i18n/translations";
 
@@ -9,6 +10,7 @@ interface AppShellProps {
   activeTab: AppTab;
   onSelectTab: (tab: AppTab) => void;
   isOnline: boolean;
+  connectivity?: ConnectivityState;
   textScale: TextScale;
   onChangeTextScale: (scale: TextScale) => void;
   highContrast: boolean;
@@ -46,6 +48,7 @@ export const AppShell: React.FC<AppShellProps> = ({
   activeTab,
   onSelectTab,
   isOnline,
+  connectivity,
   textScale,
   onChangeTextScale,
   highContrast,
@@ -55,6 +58,32 @@ export const AppShell: React.FC<AppShellProps> = ({
 }) => {
   const { lang, setLang, t } = useI18n();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const resolvedStatus: ConnectivityState =
+    connectivity ?? (isOnline ? "connected" : "offline");
+  const statusPillStyle =
+    resolvedStatus === "connected"
+      ? "border-[#0E7A5F]/25 bg-[#E6F4F0] text-[#0B5D48]"
+      : resolvedStatus === "degraded"
+        ? "border-[#B45309]/35 bg-[#FEF3C7] text-[#92400E]"
+        : "border-[#B91C1C]/30 bg-[#FEE2E2] text-[#991B1B]";
+  const statusDotColor =
+    resolvedStatus === "connected"
+      ? "bg-[#0E7A5F]"
+      : resolvedStatus === "degraded"
+        ? "bg-[#B45309]"
+        : "bg-[#B91C1C]";
+  const statusLabel =
+    resolvedStatus === "connected"
+      ? t.statusConnected
+      : resolvedStatus === "degraded"
+        ? t.statusDegraded
+        : t.statusOffline;
+  const statusAria =
+    resolvedStatus === "connected"
+      ? "Log connectivity: Connected — backend reachable"
+      : resolvedStatus === "degraded"
+        ? "Log connectivity: Degraded — backend probe unreachable"
+        : "Log connectivity: Offline — local verification only";
 
   const tabs: { id: AppTab; label: string; sub: string }[] = [
     { id: "verify", label: t.tabVerify, sub: t.navSubVerify },
@@ -239,31 +268,25 @@ export const AppShell: React.FC<AppShellProps> = ({
             </nav>
 
             {/* Right Status & Action Controls */}
-            <div className="flex shrink-0 items-center gap-2">
-              {/* Live pulsing connection status dot */}
+            <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+              {/* Truthful 3-state connection pill with visible text + aria-label on all viewports */}
               <span
                 data-testid="network-mode-indicator"
-                className={`inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs font-semibold ${
-                  isOnline
-                    ? "border-[#0E7A5F]/25 bg-[#E6F4F0] text-[#0B5D48]"
-                    : "border-[#B45309]/30 bg-[#FEF3C7] text-[#92400E]"
-                }`}
+                data-status={resolvedStatus}
+                role="status"
+                aria-label={statusAria}
+                title={statusAria}
+                className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11px] font-semibold whitespace-nowrap sm:gap-2 sm:px-3 sm:py-1 sm:text-xs ${statusPillStyle}`}
               >
-                <span className="relative flex h-2 w-2" aria-hidden="true">
+                <span className="relative flex h-2 w-2 shrink-0" aria-hidden="true">
                   <span
-                    className={`btl-live-ping absolute inline-flex h-full w-full rounded-full opacity-75 ${
-                      isOnline ? "bg-[#0E7A5F]" : "bg-[#B45309]"
-                    }`}
+                    className={`btl-live-ping absolute inline-flex h-full w-full rounded-full opacity-75 ${statusDotColor}`}
                   />
                   <span
-                    className={`relative inline-flex h-2 w-2 rounded-full ${
-                      isOnline ? "bg-[#0E7A5F]" : "bg-[#B45309]"
-                    }`}
+                    className={`relative inline-flex h-2 w-2 rounded-full ${statusDotColor}`}
                   />
                 </span>
-                <span className="hidden sm:inline">
-                  {isOnline ? t.statusConnected : t.statusOffline}
-                </span>
+                <span>{statusLabel}</span>
               </span>
 
               {/* Quick Verify CTA when on other tabs */}

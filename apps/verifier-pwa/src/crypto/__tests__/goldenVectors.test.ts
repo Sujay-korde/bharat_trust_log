@@ -478,4 +478,93 @@ describe("Stage E4.1 — Negative Crypto, Tamper & Hostile-Input Tests", () => {
     expect(resSvcCheck.verified).toBe(false);
     expect(resSvcCheck.reasonCode).toBe("VC_PROOF_INVALID");
   });
+
+  it("Phase 1: runs all 8 independent stages without short-circuiting while remaining fail-closed", async () => {
+    const ks = buildGoldenKeyStore();
+    const tampered = cloneBundle();
+    tampered.event.data.record_commitment =
+      "sha256:0000000000000000000000000000000000000000000000000000000000000000";
+
+    const res = await verifyProofBundle(JSON.stringify(tampered), {
+      pinnedKeys: ks,
+      nowSec: vectors.c2sp_v110.timestamp_unix + 300,
+    });
+
+    expect(res.verified).toBe(false);
+    expect(res.verdict).toBe("NOT_VERIFIED");
+    const byId = Object.fromEntries(res.checks.map((c) => [c.id, c.status]));
+    expect(Object.keys(byId)).toEqual(
+      expect.arrayContaining([
+        "structure",
+        "commitment",
+        "holder_binding",
+        "vc_proof",
+        "event_sigs",
+        "merkle",
+        "witnesses",
+        "freshness",
+      ])
+    );
+    expect(byId.structure).toBe("pass");
+    expect(byId.commitment).toBe("pass");
+    expect(byId.holder_binding).toBe("pass");
+    expect(byId.vc_proof).toBe("fail");
+    expect(byId.event_sigs).toBe("fail");
+    expect(byId.merkle).toBe("fail");
+    expect(byId.witnesses).toBe("pass");
+    expect(byId.freshness).toBe("pass");
+  });
+
+  it("Phase 1: verifies matching recordDoc and fails closed with COMMITMENT_MISMATCH on mismatch", async () => {
+    const ks = buildGoldenKeyStore();
+    const okRes = await verifyProofBundle(JSON.stringify(vectors.proof_bundle_dm12), {
+      pinnedKeys: ks,
+      nowSec: vectors.c2sp_v110.timestamp_unix + 300,
+      recordDoc: vectors.vc_document,
+    });
+    expect(okRes.verified).toBe(true);
+    expect(okRes.verdict).toBe("MATCH_BOUNDED");
+
+    const badDoc = JSON.parse(JSON.stringify(vectors.vc_document)) as {
+      credentialSubject: { syntheticClaims: { band: string } };
+    };
+    badDoc.credentialSubject.syntheticClaims.band = "TAMPERED_BAND";
+    const badRes = await verifyProofBundle(JSON.stringify(vectors.proof_bundle_dm12), {
+      pinnedKeys: ks,
+      nowSec: vectors.c2sp_v110.timestamp_unix + 300,
+      recordDoc: badDoc,
+    });
+    expect(badRes.verified).toBe(false);
+    expect(badRes.reasonCode).toBe("COMMITMENT_MISMATCH");
+    // Later independent stages must still have executed
+    expect(badRes.checks.find((c) => c.id === "vc_proof")?.status).toBe("pass");
+    expect(badRes.checks.find((c) => c.id === "merkle")?.status).toBe("pass");
+    expect(badRes.checks.find((c) => c.id === "witnesses")?.status).toBe("pass");
+  });
+
+  it("Phase 1: distinguishes missing/unlogged proof and 1-of-3 witness sample fixtures with valid outer VC proofs", async () => {
+    const { getUnloggedMissingProofBundle, getSingleWitnessBundle, GOLDEN_TEST_KEYSTORE } =
+      await import("../../samples/goldenSamples");
+
+    const missingRes = await verifyProofBundle(JSON.stringify(getUnloggedMissingProofBundle()), {
+      pinnedKeys: GOLDEN_TEST_KEYSTORE,
+      nowSec: vectors.c2sp_v110.timestamp_unix + 300,
+    });
+    expect(missingRes.verified).toBe(false);
+    expect(missingRes.reasonCode).toMatch(/MISSING_INCLUSION_PROOF|INCLUSION_PROOF_INVALID/);
+    expect(missingRes.checks.find((c) => c.id === "vc_proof")?.status).toBe("pass");
+    expect(missingRes.checks.find((c) => c.id === "event_sigs")?.status).toBe("pass");
+    expect(missingRes.checks.find((c) => c.id === "merkle")?.status).toBe("fail");
+
+    const witnessRes = await verifyProofBundle(JSON.stringify(getSingleWitnessBundle()), {
+      pinnedKeys: GOLDEN_TEST_KEYSTORE,
+      nowSec: vectors.c2sp_v110.timestamp_unix + 300,
+    });
+    expect(witnessRes.verified).toBe(false);
+    expect(witnessRes.reasonCode).toBe("WITNESS_QUORUM_NOT_MET");
+    expect(witnessRes.checks.find((c) => c.id === "vc_proof")?.status).toBe("pass");
+    expect(witnessRes.checks.find((c) => c.id === "event_sigs")?.status).toBe("pass");
+    expect(witnessRes.checks.find((c) => c.id === "merkle")?.status).toBe("pass");
+    expect(witnessRes.checks.find((c) => c.id === "witnesses")?.status).toBe("fail");
+  });
 });

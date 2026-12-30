@@ -1,0 +1,168 @@
+{
+  "missing_inclusion_proof_bundle": {
+    "@context": [
+      "https://www.w3.org/ns/credentials/v2",
+      "https://btl.demo/contexts/v1"
+    ],
+    "bundle_version": "1.0",
+    "checkpoint": {
+      "extension_lines": [],
+      "origin": "btl.demo.local/log/v1",
+      "root_hash_b64": "GfzbPmVWzu0IpHLiwehlE8+7mYfQEavqi6cqc9va+7M=",
+      "timestamp": 1798627200,
+      "tree_size": 7,
+      "verified_witness_count": 2,
+      "witness_cosignatures": [
+        "\u2014 tb3-witness-1 qgQSbQAAAABrNN+A59zzTJ/RhNoAuYXX03h88s1aVNxDbEfGa2gDT5SdK0dA4GTXEGIVzRNARdKoir6kLKOYAsp20POZrjTqRhMdDg==",
+        "\u2014 tb3-witness-2 OwiwgQAAAABrNN+AFJERsixb/3RMcy5Naw8ZOzZCdhJAq+C42yrz9j4/5WnHZ43tioMRb8q25ke51HJ6DluLuivO0aUMkeqwPdbpDg=="
+      ]
+    },
+    "coverage_start_date": "2026-12-30",
+    "event": {
+      "data": {
+        "coverage_start_date": "2026-12-30",
+        "decision_time": "2026-12-30T10:40:00Z",
+        "holder_pubkey_sha256": "sha256:0eeeee26b858e2debfc27b387fd0ab10dd9b423552d20f151db4b080b1c94da0",
+        "issuer_id": "mh-revenue-demo",
+        "previous_event_id": null,
+        "record_commitment": "sha256:b483062c04bd692d6a40a6e1619480991bd1ebfa9b1c43a3a244d877f1e4cea3",
+        "record_type": "income_certificate",
+        "record_version": 1,
+        "schema_version": "1.0",
+        "submission_class": "NORMAL",
+        "submission_time": "2026-12-30T10:40:00Z",
+        "uniqueness_tag": "hmac-sha256:efa572c5ce3f8f4a20153429cae2e309bb367b2992edd91a9e46d219db5e33cb"
+      },
+      "datacontenttype": "application/json",
+      "id": "evt-e4-vector-01",
+      "signatures": [
+        {
+          "alg": "Ed25519",
+          "key_id": "mh-revenue-demo:preparer:v1",
+          "role": "preparer",
+          "value": "zri2vx9ASx7RQZmqEtu5SBiQ02WfYq3MaLhDcGW2viu+o8n82+pEO9Gkt6rcR4jFYLFLBFd71vx9gyhq+DUeDQ=="
+        },
+        {
+          "alg": "Ed25519",
+          "key_id": "mh-revenue-demo:approver:v1",
+          "role": "approver",
+          "value": "CFvzqZbBAWqoSGpJrTRI4YjiMQLPFpdEXZIYkHdtXhgzyGqtluNgmGh/90b9EEamsxvSl/1su6+dOh6pdri4Cw=="
+        }
+      ],
+      "source": "urn:btl:dept:mh-revenue-demo",
+      "specversion": "1.0",
+      "subject": "urn:btl:cert:e4-vector-01",
+      "time": "2026-12-30T10:40:00Z",
+      "type": "gov.record.issued"
+    },
+    "holder_pubkey_b64": "D/cAbsIhpcNAmnXJxBStGYKurFfMOm0xxr+CH9TvWLk=",
+    "id": "urn:btl:bundle:evt-e4-vector-01",
+    "inclusion_proof_b64": [],
+    "issuer": "urn:btl:operator:btl-operator:operator:v1",
+    "leaf_index": 0,
+    "nonce_b64": "ipTKEq6x+/0hACery+QKCPXE4gB9ICYtegpurD8D7Tk=",
+    "proof": {
+      "@context": [
+        "https://www.w3.org/ns/credentials/v2",
+        "https://btl.demo/contexts/v1"
+      ],
+      "created": "2026-12-30T10:40:00Z",
+      "cryptosuite": "eddsa-jcs-2022",
+      "proofPurpose": "assertionMethod",
+      "proofValue": "zwKjtLG7ke4KTnsNp6mrRngn6iFvuzoxwQfYk1DhieoTMafnbubrphXyU9FMx4ZWpNEpbGMsADmVR8AxJgoZjDSR",
+      "type": "DataIntegrityProof",
+      "verificationMethod": "urn:btl:operator:btl-operator:operator:v1#btl-operator:operator:v1"
+    },
+    "submission_class": "NORMAL",
+    "type": [
+      "VerifiableCredential",
+      "BtlProofBundle"
+    ]
+  },
+  "note": "Negative test-vector bundles re-signed with the synthetic E4 operator test key so each demonstrates its exact defense layer (zero live keys).",
+  "schema_version": "1.0",
+  "single_witness_bundle": {
+    "@context": [
+      "https://www.w3.org/ns/credentials/v2",
+      "https://btl.demo/contexts/v1"
+    ],
+    "bundle_version": "1.0",
+    "checkpoint": {
+      "extension_lines": [],
+      "origin": "btl.demo.local/log/v1",
+      "root_hash_b64": "GfzbPmVWzu0IpHLiwehlE8+7mYfQEavqi6cqc9va+7M=",
+      "timestamp": 1798627200,
+      "tree_size": 7,
+      "verified_witness_count": 1,
+      "witness_cosignatures": [
+        "\u2014 tb3-witness-1 qgQSbQAAAABrNN+A59zzTJ/RhNoAuYXX03h88s1aVNxDbEfGa2gDT5SdK0dA4GTXEGIVzRNARdKoir6kLKOYAsp20POZrjTqRhMdDg=="
+      ]
+    },
+    "coverage_start_date": "2026-12-30",
+    "event": {
+      "data": {
+        "coverage_start_date": "2026-12-30",
+        "decision_time": "2026-12-30T10:40:00Z",
+        "holder_pubkey_sha256": "sha256:0eeeee26b858e2debfc27b387fd0ab10dd9b423552d20f151db4b080b1c94da0",
+        "issuer_id": "mh-revenue-demo",
+        "previous_event_id": null,
+        "record_commitment": "sha256:b483062c04bd692d6a40a6e1619480991bd1ebfa9b1c43a3a244d877f1e4cea3",
+        "record_type": "income_certificate",
+        "record_version": 1,
+        "schema_version": "1.0",
+        "submission_class": "NORMAL",
+        "submission_time": "2026-12-30T10:40:00Z",
+        "uniqueness_tag": "hmac-sha256:efa572c5ce3f8f4a20153429cae2e309bb367b2992edd91a9e46d219db5e33cb"
+      },
+      "datacontenttype": "application/json",
+      "id": "evt-e4-vector-01",
+      "signatures": [
+        {
+          "alg": "Ed25519",
+          "key_id": "mh-revenue-demo:preparer:v1",
+          "role": "preparer",
+          "value": "zri2vx9ASx7RQZmqEtu5SBiQ02WfYq3MaLhDcGW2viu+o8n82+pEO9Gkt6rcR4jFYLFLBFd71vx9gyhq+DUeDQ=="
+        },
+        {
+          "alg": "Ed25519",
+          "key_id": "mh-revenue-demo:approver:v1",
+          "role": "approver",
+          "value": "CFvzqZbBAWqoSGpJrTRI4YjiMQLPFpdEXZIYkHdtXhgzyGqtluNgmGh/90b9EEamsxvSl/1su6+dOh6pdri4Cw=="
+        }
+      ],
+      "source": "urn:btl:dept:mh-revenue-demo",
+      "specversion": "1.0",
+      "subject": "urn:btl:cert:e4-vector-01",
+      "time": "2026-12-30T10:40:00Z",
+      "type": "gov.record.issued"
+    },
+    "holder_pubkey_b64": "D/cAbsIhpcNAmnXJxBStGYKurFfMOm0xxr+CH9TvWLk=",
+    "id": "urn:btl:bundle:evt-e4-vector-01",
+    "inclusion_proof_b64": [
+      "RV/b775nuPA4B2qXyzyRR/tT5pES6WPsdOBF2aT3ov4=",
+      "/PUmrJJYCndcWkgQzQ6WzlR/vLUgJ1Zvi2klW/eAzIM=",
+      "GAlmWVB4KCbGol5ipn6AV3c9ObusA/QLYDxwUhy2ijI="
+    ],
+    "issuer": "urn:btl:operator:btl-operator:operator:v1",
+    "leaf_index": 0,
+    "nonce_b64": "ipTKEq6x+/0hACery+QKCPXE4gB9ICYtegpurD8D7Tk=",
+    "proof": {
+      "@context": [
+        "https://www.w3.org/ns/credentials/v2",
+        "https://btl.demo/contexts/v1"
+      ],
+      "created": "2026-12-30T10:40:00Z",
+      "cryptosuite": "eddsa-jcs-2022",
+      "proofPurpose": "assertionMethod",
+      "proofValue": "z4cNjdbs7pR6p9RkgGtbAeevHZktF3sywa2cFBndnY3rMSEKNmNa2UUgk5s3uJC25iU1kLos1MRDEszmiXDVSfJS2",
+      "type": "DataIntegrityProof",
+      "verificationMethod": "urn:btl:operator:btl-operator:operator:v1#btl-operator:operator:v1"
+    },
+    "submission_class": "NORMAL",
+    "type": [
+      "VerifiableCredential",
+      "BtlProofBundle"
+    ]
+  },
+  "synthetic_demo_only": true
+}

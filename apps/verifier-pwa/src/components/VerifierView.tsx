@@ -1,6 +1,11 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import pinnedKeysRaw from "../config/pinnedKeys.json";
-import { verifyProofBundle, type PinnedKeyStore, type VerificationResult } from "../crypto";
+import {
+  safeParseJson,
+  verifyProofBundle,
+  type PinnedKeyStore,
+  type VerificationResult,
+} from "../crypto";
 import { useI18n } from "../i18n/I18nContext";
 import type { Lang } from "../i18n/translations";
 import {
@@ -28,8 +33,35 @@ interface VerifierViewProps {
   onOpenAboutLimits?: () => void;
   onSelectScenario?: (dept: DeptSection) => void;
   onGoToManage?: () => void;
+  onNetworkFailure?: () => void;
   initialBundleJson?: string | null;
   onConsumeInitialBundle?: () => void;
+}
+
+const MAX_ATTACHED_DOC_BYTES = 1024 * 1024; // 1 MB local-only safety cap
+
+function readFileAsText(file: File): Promise<string> {
+  if (typeof file.text === "function") {
+    return file.text();
+  }
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result ?? ""));
+    reader.onerror = () => reject(reader.error ?? new Error("Failed to read file text."));
+    reader.readAsText(file);
+  });
+}
+
+function readFileAsBytes(file: File): Promise<Uint8Array> {
+  if (typeof file.arrayBuffer === "function") {
+    return file.arrayBuffer().then((buf) => new Uint8Array(buf));
+  }
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(new Uint8Array(reader.result as ArrayBuffer));
+    reader.onerror = () => reject(reader.error ?? new Error("Failed to read file bytes."));
+    reader.readAsArrayBuffer(file);
+  });
 }
 
 export const VerifierView: React.FC<VerifierViewProps> = ({
@@ -38,6 +70,7 @@ export const VerifierView: React.FC<VerifierViewProps> = ({
   onOpenAboutLimits,
   onSelectScenario,
   onGoToManage,
+  onNetworkFailure,
   initialBundleJson = null,
   onConsumeInitialBundle,
 }) => {
@@ -50,8 +83,16 @@ export const VerifierView: React.FC<VerifierViewProps> = ({
   const [verifying, setVerifying] = useState(false);
   const [result, setResult] = useState<VerificationResult | null>(null);
   const [fileError, setFileError] = useState<string | null>(null);
+  const [attachedDoc, setAttachedDoc] = useState<
+    Uint8Array | Record<string, unknown> | unknown[] | null
+  >(null);
+  const [attachedDocName, setAttachedDocName] = useState<string | null>(null);
+  const [attachedDocError, setAttachedDocError] = useState<string | null>(null);
+  const [focusTicket, setFocusTicket] = useState(0);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const docInputRef = useRef<HTMLInputElement>(null);
   const resultAnchorRef = useRef<HTMLElement>(null);
+  const verdictHeadingRef = useRef<HTMLHeadingElement>(null);
 
   const scenarioCards: {
     id: DeptSection;
@@ -96,7 +137,13 @@ export const VerifierView: React.FC<VerifierViewProps> = ({
   ];
 
   const runVerify = useCallback(
-    async (text: string, mode: KeysetMode, staleToggle: boolean) => {
+    async (
+      text: string,
+      mode: KeysetMode,
+      staleToggle: boolean,
+      docOverride?: Uint8Array | Record<string, unknown> | unknown[] | null,
+      requestFocus = false
+    ) => {
       if (!text.trim()) {
         setResult(null);
         return;
@@ -104,23 +151,44 @@ export const VerifierView: React.FC<VerifierViewProps> = ({
       setVerifying(true);
       try {
         const pinnedKeys = mode === "golden" ? GOLDEN_TEST_KEYSTORE : LIVE_PINNED_KEYS;
+        const usingPinnedClock = referenceNowSec === undefined && mode === "golden";
         const effectiveNow =
           referenceNowSec ??
           (mode === "golden" ? GOLDEN_TIMESTAMP_UNIX + 300 : Math.floor(Date.now() / 1000));
+        const effectiveDoc = docOverride === undefined ? attachedDoc : docOverride;
 
         const res = await verifyProofBundle(text, {
           pinnedKeys,
           nowSec: effectiveNow,
           staleThresholdHours: 24,
           simulateStale: staleToggle,
+          isPinnedReferenceClock: usingPinnedClock,
+          ...(effectiveDoc !== null ? { recordDoc: effectiveDoc } : {}),
         });
         setResult(res);
+        if (requestFocus) {
+          setFocusTicket((n) => n + 1);
+        }
       } finally {
         setVerifying(false);
       }
     },
-    [referenceNowSec]
+    [referenceNowSec, attachedDoc]
   );
+
+  // Auto-scroll and focus the verdict heading cleanly when a user triggers verification
+  useEffect(() => {
+    if (focusTicket === 0 || !result) return;
+    const prefersReduced =
+      typeof window !== "undefined" &&
+      typeof window.matchMedia === "function" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    resultAnchorRef.current?.scrollIntoView?.({
+      behavior: prefersReduced ? "auto" : "smooth",
+      block: "nearest",
+    });
+    verdictHeadingRef.current?.focus({ preventScroll: true });
+  }, [focusTicket, result]);
 
   // Auto-verify when handed off directly from Issue & Manage (always against live keys)
   useEffect(() => {
@@ -128,7 +196,10 @@ export const VerifierView: React.FC<VerifierViewProps> = ({
     setFileError(null);
     setBundleText(initialBundleJson);
     setKeysetMode("live");
-    void runVerify(initialBundleJson, "live", simulateStale);
+    setAttachedDoc(null);
+    setAttachedDocName(null);
+    setAttachedDocError(null);
+    void runVerify(initialBundleJson, "live", simulateStale, null, true);
     onConsumeInitialBundle?.();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initialBundleJson]);
@@ -146,11 +217,64 @@ export const VerifierView: React.FC<VerifierViewProps> = ({
       setFileError(t.fileSizeError);
       return;
     }
-    const text = await file.text();
+    const text = await readFileAsText(file);
     setBundleText(text);
     setKeysetMode("live");
-    await runVerify(text, "live", simulateStale);
-    resultAnchorRef.current?.scrollIntoView?.({ behavior: "smooth", block: "nearest" });
+    await runVerify(text, "live", simulateStale, attachedDoc, true);
+  };
+
+  const handleAttachDoc = async (file: File) => {
+    setAttachedDocError(null);
+    if (file.size > MAX_ATTACHED_DOC_BYTES) {
+      setAttachedDocError("Attached record file exceeds the 1 MB local-only safety limit.");
+      return;
+    }
+    const isJson =
+      file.type === "application/json" || file.name.toLowerCase().endsWith(".json");
+    let nextDoc: Uint8Array | Record<string, unknown> | unknown[];
+    if (isJson) {
+      try {
+        const text = await readFileAsText(file);
+        const parsed = safeParseJson(text, {
+          maxBytes: 65536,
+          maxDepth: 6,
+          maxStringLen: 256,
+          allowFloats: false,
+        });
+        if (parsed !== null && typeof parsed === "object") {
+          nextDoc = parsed as Record<string, unknown> | unknown[];
+        } else {
+          setAttachedDocError("Attached JSON record must be an object or array.");
+          return;
+        }
+      } catch (err) {
+        setAttachedDocError(
+          err instanceof Error
+            ? `Invalid JSON record file: ${err.message}`
+            : "Could not safely parse attached JSON record."
+        );
+        return;
+      }
+    } else {
+      nextDoc = await readFileAsBytes(file);
+    }
+    setAttachedDoc(nextDoc);
+    setAttachedDocName(file.name);
+    if (bundleText.trim()) {
+      await runVerify(bundleText, keysetMode, simulateStale, nextDoc, false);
+    }
+  };
+
+  const handleDetachDoc = async () => {
+    setAttachedDoc(null);
+    setAttachedDocName(null);
+    setAttachedDocError(null);
+    if (docInputRef.current) {
+      docInputRef.current.value = "";
+    }
+    if (bundleText.trim()) {
+      await runVerify(bundleText, keysetMode, simulateStale, null, false);
+    }
   };
 
   const loadSample = async (payload: unknown, mode: KeysetMode) => {
@@ -158,8 +282,13 @@ export const VerifierView: React.FC<VerifierViewProps> = ({
     const json = JSON.stringify(payload, null, 2);
     setBundleText(json);
     setKeysetMode(mode);
-    await runVerify(json, mode, simulateStale);
+    await runVerify(json, mode, simulateStale, attachedDoc, true);
   };
+
+  const attachedDocCheckStatus =
+    attachedDoc !== null && result !== null
+      ? result.checks.find((c) => c.id === "commitment")?.status ?? null
+      : null;
 
   const handleDrop = async (e: React.DragEvent<HTMLDivElement>) => {
     e.preventDefault();
@@ -325,6 +454,75 @@ export const VerifierView: React.FC<VerifierViewProps> = ({
                   </div>
                 </div>
 
+                {/* Optional Local-Only Record File Attachment (BTL:v1 digest recomputation) */}
+                <div className="mt-4 rounded-xl border border-[#D6E0EB] bg-[#F7F9FC] px-3.5 py-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <label
+                      htmlFor="attached-record-doc-input"
+                      className="text-xs font-semibold text-[#0F2942]"
+                    >
+                      Attach Record File (Optional) to Recompute Digest
+                    </label>
+                    <div className="flex items-center gap-2">
+                      <input
+                        ref={docInputRef}
+                        id="attached-record-doc-input"
+                        type="file"
+                        accept=".json,application/json,.txt,.pdf,application/octet-stream"
+                        className="sr-only"
+                        aria-label="Attach Record File (Optional) to Recompute Digest"
+                        onChange={(e) => {
+                          const file = e.target.files?.[0];
+                          if (file) void handleAttachDoc(file);
+                        }}
+                      />
+                      <button
+                        type="button"
+                        onClick={() => docInputRef.current?.click()}
+                        className="focus-ring rounded-lg border border-[#B6C6D8] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#0F2942] hover:border-[#0F2942]"
+                      >
+                        {attachedDocName ? "Change File" : "Choose Record File"}
+                      </button>
+                      {attachedDocName && (
+                        <button
+                          type="button"
+                          onClick={() => void handleDetachDoc()}
+                          className="focus-ring rounded-lg px-2 py-1 text-[11px] font-medium text-[#4A6178] hover:text-[#991B1B]"
+                        >
+                          Remove
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                  <p className="mt-1 text-[11px] text-[#4A6178]">
+                    {attachedDocName
+                      ? `Attached locally (never uploaded): ${attachedDocName}`
+                      : 'Recomputes SHA-256("BTL:v1" || N || SHA-256(D)) in your browser — zero upload.'}
+                  </p>
+                  {attachedDocError && (
+                    <p role="alert" className="mt-1.5 text-[11px] font-semibold text-[#B91C1C]">
+                      {attachedDocError}
+                    </p>
+                  )}
+                  {attachedDocCheckStatus === "pass" && (
+                    <p
+                      data-testid="attached-doc-status"
+                      className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-[#0E7A5F]/35 bg-[#E6F4F0] px-2.5 py-0.5 text-[11px] font-semibold text-[#0B5D48]"
+                    >
+                      <span aria-hidden="true">✓</span> Document Bytes Matched
+                    </p>
+                  )}
+                  {attachedDocCheckStatus === "fail" && (
+                    <p
+                      data-testid="attached-doc-status"
+                      role="alert"
+                      className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-[#B91C1C]/35 bg-[#FEE2E2] px-2.5 py-0.5 text-[11px] font-semibold text-[#991B1B]"
+                    >
+                      <span aria-hidden="true">✗</span> Document Bytes Mismatch
+                    </p>
+                  )}
+                </div>
+
                 {/* Collapsed Advanced: Paste JSON or Switch Keys */}
                 <div className="mt-4 border-t border-[#D6E0EB] pt-3">
                   <button
@@ -380,7 +578,9 @@ export const VerifierView: React.FC<VerifierViewProps> = ({
                         <button
                           type="button"
                           disabled={verifying || !bundleText.trim()}
-                          onClick={() => void runVerify(bundleText, keysetMode, simulateStale)}
+                          onClick={() =>
+                            void runVerify(bundleText, keysetMode, simulateStale, attachedDoc, true)
+                          }
                           className="focus-ring btl-btn-primary inline-flex h-10 items-center rounded-lg bg-[#0F2942] px-4 text-sm font-semibold text-white hover:bg-[#163656] disabled:cursor-not-allowed disabled:opacity-50"
                         >
                           {verifying ? t.verifyingBtn : t.verifyOfflineBtn}
@@ -393,6 +593,10 @@ export const VerifierView: React.FC<VerifierViewProps> = ({
                               setKeysetMode("live");
                               setResult(null);
                               setFileError(null);
+                              setAttachedDoc(null);
+                              setAttachedDocName(null);
+                              setAttachedDocError(null);
+                              if (docInputRef.current) docInputRef.current.value = "";
                             }}
                             className="focus-ring btl-btn-tactile inline-flex h-10 items-center rounded-lg border border-[#B6C6D8] bg-white px-4 text-sm font-medium text-[#334E68] hover:bg-[#F7F9FC]"
                           >
@@ -446,11 +650,18 @@ export const VerifierView: React.FC<VerifierViewProps> = ({
               result={result}
               keySourceLabel={keySourceLabel}
               isTestKeyset={keysetMode === "golden"}
+              headingRef={verdictHeadingRef}
             />
           )}
 
           {result?.verified && result.summary && (
-            <OnlineRefreshPanel recordRef={result.summary.recordRef} isOnline={isOnline} />
+            <OnlineRefreshPanel
+              recordRef={result.summary.recordRef}
+              isOnline={isOnline}
+              isSampleTestVector={keysetMode === "golden"}
+              onGoToManage={onGoToManage}
+              onNetworkFailure={onNetworkFailure}
+            />
           )}
         </section>
       )}

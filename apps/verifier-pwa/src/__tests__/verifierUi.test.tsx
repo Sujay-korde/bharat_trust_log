@@ -166,13 +166,13 @@ describe("Offline-First Verifier UI (TEST-05, TEST-10, FS-12 & Redesign)", () =>
     });
     expect(fetchSpy).not.toHaveBeenCalled();
 
-    fireEvent.click(screen.getByRole("button", { name: /Check Latest Status Online/i }));
+    fireEvent.click(screen.getByRole("button", { name: /Inspect seeded record urn:btl:seed:rev-01/i }));
     await screen.findByTestId("online-lineage-panel");
     expect(screen.getByTestId("online-current-state")).toHaveTextContent("Revoked");
     expect(screen.getByText("Superseded")).toBeInTheDocument();
     expect(screen.getByText(/Dispute: Open/i)).toBeInTheDocument();
     expect(fetchSpy).toHaveBeenCalledTimes(2);
-    expect(String(fetchSpy.mock.calls[0]?.[0])).toContain("/api/btl/v1/records/");
+    expect(String(fetchSpy.mock.calls[0]?.[0])).toContain("/api/btl/v1/records/urn%3Abtl%3Aseed%3Arev-01/history");
     expect(String(fetchSpy.mock.calls[1]?.[0])).toBe("/api/btl/v1/checkpoints/latest");
   });
 

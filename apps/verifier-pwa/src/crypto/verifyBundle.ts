@@ -170,10 +170,15 @@ export async function verifyProofBundle(
   options: VerifyBundleOptions
 ): Promise<VerificationResult> {
   const checks: VerificationCheck[] = [];
+  const failures: Array<{ code: string; message: string }> = [];
+  const recordFailure = (code: string, message: string) => {
+    failures.push({ code, message });
+  };
   const { pinnedKeys } = options;
   const nowSec = options.nowSec ?? Math.floor(Date.now() / 1000);
   const staleThresholdHours = options.staleThresholdHours ?? DEFAULT_STALE_CHECKPOINT_HOURS;
   const simulateStale = options.simulateStale ?? false;
+  const isPinnedReferenceClock = options.isPinnedReferenceClock ?? false;
 
   // 1. Parse & validate bundle completeness (strict JSON, no dup keys, no floats, no __proto__)
   let parsed: unknown;
@@ -283,59 +288,63 @@ export async function verifyProofBundle(
     detail: `DM-12 v1.0 envelope parsed safely (leaf #${parsed.leaf_index} of ${checkpoint.tree_size}).`,
   });
 
-  // 2. BTL:v1 nonce, commitment & holder_pubkey_sha256 binding
-  let nonceBytes: Uint8Array;
+  // 2. BTL:v1 nonce & commitment binding (never short-circuit remaining stages)
+  let nonceBytes: Uint8Array | null = null;
+  let stage2Failed = false;
   try {
-    nonceBytes = base64ToBytesStrict(parsed.nonce_b64);
-    if (nonceBytes.length !== NONCE_BYTE_LEN) {
+    const decoded = base64ToBytesStrict(parsed.nonce_b64);
+    if (decoded.length !== NONCE_BYTE_LEN) {
       throw new BtlCryptoError("INVALID_NONCE_LENGTH", "Nonce must decode to 32 raw bytes.");
     }
+    nonceBytes = decoded;
   } catch (err) {
+    stage2Failed = true;
     const msg = err instanceof BtlCryptoError ? err.message : "Invalid nonce base64 encoding.";
     checks.push({ id: "commitment", label: "BTL:v1 commitment & nonce binding", status: "fail", detail: msg });
-    return failClosed(checks, "INVALID_NONCE", msg);
+    recordFailure("INVALID_NONCE", msg);
   }
 
   const eventData = event.data;
   const commitment = extractCommitment(eventData);
-  if (!commitment || !SHA256_PREFIXED_RE.test(commitment)) {
-    const msg = "Event data is missing a valid sha256-prefixed BTL:v1 commitment.";
-    checks.push({ id: "commitment", label: "BTL:v1 commitment & nonce binding", status: "fail", detail: msg });
-    return failClosed(checks, "INVALID_COMMITMENT", msg);
-  }
-
   const recordDocToCheck = options.recordDoc ?? parsed.record_doc;
-  if (recordDocToCheck !== undefined) {
-    const ok = await verifyCommitment(
-      recordDocToCheck as Uint8Array | Record<string, unknown> | unknown[],
-      nonceBytes,
-      commitment
-    );
-    if (!ok) {
-      const msg = "Document content and 32-byte nonce do NOT match the logged BTL:v1 commitment.";
+  if (!stage2Failed) {
+    if (!commitment || !SHA256_PREFIXED_RE.test(commitment)) {
+      const msg = "Event data is missing a valid sha256-prefixed BTL:v1 commitment.";
       checks.push({ id: "commitment", label: "BTL:v1 commitment & nonce binding", status: "fail", detail: msg });
-      return failClosed(checks, "COMMITMENT_MISMATCH", msg);
+      recordFailure("INVALID_COMMITMENT", msg);
+    } else if (recordDocToCheck !== undefined && nonceBytes !== null) {
+      const ok = await verifyCommitment(
+        recordDocToCheck as Uint8Array | Record<string, unknown> | unknown[],
+        nonceBytes,
+        commitment
+      );
+      if (!ok) {
+        const msg = "Document content and 32-byte nonce do NOT match the logged BTL:v1 commitment.";
+        checks.push({ id: "commitment", label: "BTL:v1 commitment & nonce binding", status: "fail", detail: msg });
+        recordFailure("COMMITMENT_MISMATCH", msg);
+      } else {
+        checks.push({
+          id: "commitment",
+          label: "BTL:v1 commitment & nonce binding",
+          status: "pass",
+          detail: "Document digest + 32-byte nonce reproduce logged BTL:v1 commitment.",
+        });
+      }
+    } else if (options.requireRecordDoc) {
+      const msg = "Raw record document is required to recompute BTL:v1 commitment.";
+      checks.push({ id: "commitment", label: "BTL:v1 commitment & nonce binding", status: "fail", detail: msg });
+      recordFailure("MISSING_RECORD_DOC", msg);
+    } else {
+      checks.push({
+        id: "commitment",
+        label: "BTL:v1 commitment & nonce binding",
+        status: "pass",
+        detail: "32-byte nonce and sha256 commitment present in bundle (attach document to recompute digest).",
+      });
     }
-    checks.push({
-      id: "commitment",
-      label: "BTL:v1 commitment & nonce binding",
-      status: "pass",
-      detail: "Document digest + 32-byte nonce reproduce logged BTL:v1 commitment.",
-    });
-  } else if (options.requireRecordDoc) {
-    const msg = "Raw record document is required to recompute BTL:v1 commitment.";
-    checks.push({ id: "commitment", label: "BTL:v1 commitment & nonce binding", status: "fail", detail: msg });
-    return failClosed(checks, "MISSING_RECORD_DOC", msg);
-  } else {
-    checks.push({
-      id: "commitment",
-      label: "BTL:v1 commitment & nonce binding",
-      status: "pass",
-      detail: "32-byte nonce and sha256 commitment present in bundle (attach document to recompute digest).",
-    });
   }
 
-  // Verify holder_pubkey_sha256 binding when both bundle key & event hash exist
+  // 3. Holder key commitment binding
   const eventHolderSha =
     typeof eventData.holder_pubkey_sha256 === "string" ? eventData.holder_pubkey_sha256 : null;
   if (typeof parsed.holder_pubkey_b64 === "string" && eventHolderSha) {
@@ -344,22 +353,32 @@ export async function verifyProofBundle(
       if (computedHolderSha !== eventHolderSha) {
         const msg = "Bundle holder_pubkey_b64 does not match logged holder_pubkey_sha256.";
         checks.push({ id: "holder_binding", label: "Holder key commitment binding", status: "fail", detail: msg });
-        return failClosed(checks, "HOLDER_KEY_MISMATCH", msg);
+        recordFailure("HOLDER_KEY_MISMATCH", msg);
+      } else {
+        checks.push({
+          id: "holder_binding",
+          label: "Holder key commitment binding",
+          status: "pass",
+          detail: "holder_pubkey_b64 SHA-256 matches logged commitment.",
+        });
       }
-      checks.push({
-        id: "holder_binding",
-        label: "Holder key commitment binding",
-        status: "pass",
-        detail: "holder_pubkey_b64 SHA-256 matches logged commitment.",
-      });
     } catch {
       const msg = "Invalid holder_pubkey_b64 encoding in bundle.";
       checks.push({ id: "holder_binding", label: "Holder key commitment binding", status: "fail", detail: msg });
-      return failClosed(checks, "INVALID_HOLDER_KEY", msg);
+      recordFailure("INVALID_HOLDER_KEY", msg);
     }
+  } else {
+    checks.push({
+      id: "holder_binding",
+      label: "Holder key commitment binding",
+      status: "skip",
+      detail: eventHolderSha
+        ? "Holder public key not included in bundle; commitment retained in event."
+        : "No holder key commitment present for this record type.",
+    });
   }
 
-  // 3. W3C VC 2.0 DataIntegrityProof (eddsa-jcs-2022) on DM-12 bundle
+  // 4. W3C VC 2.0 DataIntegrityProof (eddsa-jcs-2022) on DM-12 bundle
   // Accepts either:
   //   (a) pinned TB-2 log operator key (when TB-2 signs), OR
   //   (b) owning issuer's active pinned "service" key (when TB-1 bundles locally
@@ -381,7 +400,10 @@ export async function verifyProofBundle(
   let bundleSignerPubB64: string | null = null;
   let bundleSignerLabel = "pinned operator key";
 
-  if (proofVmFragment === pinnedKeys.operator.key_id || proofVm === `urn:btl:operator:${pinnedKeys.operator.key_id}#${pinnedKeys.operator.key_id}`) {
+  if (
+    proofVmFragment === pinnedKeys.operator.key_id ||
+    proofVm === `urn:btl:operator:${pinnedKeys.operator.key_id}#${pinnedKeys.operator.key_id}`
+  ) {
     bundleSignerKeyId = pinnedKeys.operator.key_id;
     bundleSignerPubB64 = pinnedKeys.operator.public_key_b64;
   } else if (proofVmFragment && issuerId) {
@@ -406,35 +428,39 @@ export async function verifyProofBundle(
     const msg =
       "Bundle W3C VC 2.0 proof verificationMethod is not signed by the pinned operator key or the owning issuer's active service key.";
     checks.push({ id: "vc_proof", label: "W3C VC 2.0 proof (eddsa-jcs-2022)", status: "fail", detail: msg });
-    return failClosed(checks, "VC_SIGNER_NOT_PINNED", msg);
+    recordFailure("VC_SIGNER_NOT_PINNED", msg);
+  } else {
+    let bundleSignerPubBytes: Uint8Array | null = null;
+    try {
+      bundleSignerPubBytes = base64ToBytesStrict(bundleSignerPubB64);
+    } catch {
+      const msg = "Pinned bundle signer public key is invalid.";
+      checks.push({ id: "vc_proof", label: "W3C VC 2.0 proof (eddsa-jcs-2022)", status: "fail", detail: msg });
+      recordFailure("INVALID_OPERATOR_KEY", msg);
+    }
+    if (bundleSignerPubBytes !== null) {
+      const vcOk = await verifyDataIntegrityProof(parsed, bundleSignerPubBytes);
+      if (!vcOk) {
+        const msg =
+          "Bundle W3C VC 2.0 eddsa-jcs-2022 DataIntegrityProof failed verification (possible tampering or @context injection).";
+        checks.push({ id: "vc_proof", label: "W3C VC 2.0 proof (eddsa-jcs-2022)", status: "fail", detail: msg });
+        recordFailure("VC_PROOF_INVALID", msg);
+      } else {
+        checks.push({
+          id: "vc_proof",
+          label: "W3C VC 2.0 proof (eddsa-jcs-2022)",
+          status: "pass",
+          detail: `Verified with ${bundleSignerLabel} (${bundleSignerKeyId}).`,
+        });
+      }
+    }
   }
 
-  let bundleSignerPubBytes: Uint8Array;
-  try {
-    bundleSignerPubBytes = base64ToBytesStrict(bundleSignerPubB64);
-  } catch {
-    const msg = "Pinned bundle signer public key is invalid.";
-    checks.push({ id: "vc_proof", label: "W3C VC 2.0 proof (eddsa-jcs-2022)", status: "fail", detail: msg });
-    return failClosed(checks, "INVALID_OPERATOR_KEY", msg);
-  }
-
-  const vcOk = await verifyDataIntegrityProof(parsed, bundleSignerPubBytes);
-  if (!vcOk) {
-    const msg =
-      "Bundle W3C VC 2.0 eddsa-jcs-2022 DataIntegrityProof failed verification (possible tampering or @context injection).";
-    checks.push({ id: "vc_proof", label: "W3C VC 2.0 proof (eddsa-jcs-2022)", status: "fail", detail: msg });
-    return failClosed(checks, "VC_PROOF_INVALID", msg);
-  }
-  checks.push({
-    id: "vc_proof",
-    label: "W3C VC 2.0 proof (eddsa-jcs-2022)",
-    status: "pass",
-    detail: `Verified with ${bundleSignerLabel} (${bundleSignerKeyId}).`,
-  });
-
-  // 4. CloudEvent RFC 8785 Ed25519 signatures + signer policy + revocation-at-leaf_index
-
+  // 5. CloudEvent RFC 8785 Ed25519 signatures + signer policy + revocation-at-leaf_index
   const signatures: SignatureEntry[] = [];
+  let sigError: { code: string; message: string } | null = null;
+  let suspect = false;
+
   for (const rawSig of event.signatures) {
     if (
       !isPlainObject(rawSig) ||
@@ -443,95 +469,122 @@ export async function verifyProofBundle(
       typeof rawSig.role !== "string" ||
       typeof rawSig.value !== "string"
     ) {
-      const msg = "Malformed signature entry inside CloudEvent envelope.";
-      checks.push({ id: "event_sigs", label: "Issuer dual/role Ed25519 signatures", status: "fail", detail: msg });
-      return failClosed(checks, "MALFORMED_SIGNATURE", msg);
+      sigError = {
+        code: "MALFORMED_SIGNATURE",
+        message: "Malformed signature entry inside CloudEvent envelope.",
+      };
+      break;
     }
     signatures.push(rawSig as unknown as SignatureEntry);
   }
 
-  try {
-    validateSignerPolicy(event.type, signatures);
-  } catch (err) {
-    const code = err instanceof BtlCryptoError ? err.code : "SIGNER_POLICY_VIOLATION";
-    const msg = err instanceof BtlCryptoError ? err.message : "Signer policy check failed.";
-    checks.push({ id: "event_sigs", label: "Issuer dual/role Ed25519 signatures", status: "fail", detail: msg });
-    return failClosed(checks, code, msg);
-  }
-
-  const unsignedEvent: Record<string, unknown> = {};
-  for (const key of Object.keys(event)) {
-    if (key !== "signatures") {
-      unsignedEvent[key] = (event as unknown as Record<string, unknown>)[key];
+  if (!sigError) {
+    try {
+      validateSignerPolicy(event.type, signatures);
+    } catch (err) {
+      sigError = {
+        code: err instanceof BtlCryptoError ? err.code : "SIGNER_POLICY_VIOLATION",
+        message: err instanceof BtlCryptoError ? err.message : "Signer policy check failed.",
+      };
     }
   }
-  const eventSigningBytes = canonicalize(unsignedEvent);
-  let suspect = false;
 
-  for (const sig of signatures) {
-    const resolved = resolveIssuerKey(pinnedKeys, issuerId, sig.key_id, options.keyRegistrySnapshot);
-    if (!resolved) {
-      const msg = `Issuer key '${sig.key_id}' is not in pinned public keys for '${issuerId}'.`;
-      checks.push({ id: "event_sigs", label: "Issuer dual/role Ed25519 signatures", status: "fail", detail: msg });
-      return failClosed(checks, "UNKNOWN_ISSUER_KEY", msg);
-    }
-    if (resolved.role !== sig.role) {
-      const msg = `Signer role '${sig.role}' does not match pinned role '${resolved.role}' for '${sig.key_id}'.`;
-      checks.push({ id: "event_sigs", label: "Issuer dual/role Ed25519 signatures", status: "fail", detail: msg });
-      return failClosed(checks, "ISSUER_ROLE_MISMATCH", msg);
-    }
-    if (resolved.status === "revoked") {
-      const compIdx = resolved.compromise_start_index ?? null;
-      if (compIdx === null || parsed.leaf_index >= compIdx) {
-        const msg = `Issuer key '${sig.key_id}' was revoked at or before leaf #${parsed.leaf_index}.`;
-        checks.push({ id: "event_sigs", label: "Issuer dual/role Ed25519 signatures", status: "fail", detail: msg });
-        return failClosed(checks, "ISSUER_KEY_REVOKED", msg);
+  if (!sigError) {
+    const unsignedEvent: Record<string, unknown> = {};
+    for (const key of Object.keys(event)) {
+      if (key !== "signatures") {
+        unsignedEvent[key] = (event as unknown as Record<string, unknown>)[key];
       }
-      // Pre-compromise historical entry remains verifiable, flagged Suspect (ADR-04)
-      suspect = true;
     }
+    const eventSigningBytes = canonicalize(unsignedEvent);
 
-    let sigBytes: Uint8Array;
-    let keyBytes: Uint8Array;
-    try {
-      sigBytes = base64ToBytesStrict(sig.value);
-      keyBytes = base64ToBytesStrict(resolved.public_key_b64);
-    } catch {
-      const msg = `Invalid base64 signature or key bytes for '${sig.key_id}'.`;
-      checks.push({ id: "event_sigs", label: "Issuer dual/role Ed25519 signatures", status: "fail", detail: msg });
-      return failClosed(checks, "INVALID_SIGNATURE_ENCODING", msg);
-    }
-    let sigOk = false;
-    try {
-      sigOk = sigBytes.length === 64 && (await ed.verifyAsync(sigBytes, eventSigningBytes, keyBytes));
-    } catch {
-      sigOk = false;
-    }
-    if (!sigOk) {
-      const msg = `CloudEvent Ed25519 signature verification failed for '${sig.key_id}'.`;
-      checks.push({ id: "event_sigs", label: "Issuer dual/role Ed25519 signatures", status: "fail", detail: msg });
-      return failClosed(checks, "EVENT_SIGNATURE_INVALID", msg);
+    for (const sig of signatures) {
+      const resolved = resolveIssuerKey(pinnedKeys, issuerId, sig.key_id, options.keyRegistrySnapshot);
+      if (!resolved) {
+        sigError = {
+          code: "UNKNOWN_ISSUER_KEY",
+          message: `Issuer key '${sig.key_id}' is not in pinned public keys for '${issuerId}'.`,
+        };
+        break;
+      }
+      if (resolved.role !== sig.role) {
+        sigError = {
+          code: "ISSUER_ROLE_MISMATCH",
+          message: `Signer role '${sig.role}' does not match pinned role '${resolved.role}' for '${sig.key_id}'.`,
+        };
+        break;
+      }
+      if (resolved.status === "revoked") {
+        const compIdx = resolved.compromise_start_index ?? null;
+        if (compIdx === null || parsed.leaf_index >= compIdx) {
+          sigError = {
+            code: "ISSUER_KEY_REVOKED",
+            message: `Issuer key '${sig.key_id}' was revoked at or before leaf #${parsed.leaf_index}.`,
+          };
+          break;
+        }
+        // Pre-compromise historical entry remains verifiable, flagged Suspect (ADR-04)
+        suspect = true;
+      }
+
+      let sigBytes: Uint8Array;
+      let keyBytes: Uint8Array;
+      try {
+        sigBytes = base64ToBytesStrict(sig.value);
+        keyBytes = base64ToBytesStrict(resolved.public_key_b64);
+      } catch {
+        sigError = {
+          code: "INVALID_SIGNATURE_ENCODING",
+          message: `Invalid base64 signature or key bytes for '${sig.key_id}'.`,
+        };
+        break;
+      }
+      let sigOk = false;
+      try {
+        sigOk = sigBytes.length === 64 && (await ed.verifyAsync(sigBytes, eventSigningBytes, keyBytes));
+      } catch {
+        sigOk = false;
+      }
+      if (!sigOk) {
+        sigError = {
+          code: "EVENT_SIGNATURE_INVALID",
+          message: `CloudEvent Ed25519 signature verification failed for '${sig.key_id}'.`,
+        };
+        break;
+      }
     }
   }
 
-  checks.push({
-    id: "event_sigs",
-    label: "Issuer dual/role Ed25519 signatures",
-    status: suspect ? "warn" : "pass",
-    detail: suspect
-      ? `${signatures.length} signature(s) valid, but key later revoked (flagged Suspect per ADR-04).`
-      : `${signatures.length} distinct role signature(s) verified (${signatures.map((s) => s.role).join(" + ")}).`,
-  });
+  if (sigError) {
+    checks.push({
+      id: "event_sigs",
+      label: "Issuer dual/role Ed25519 signatures",
+      status: "fail",
+      detail: sigError.message,
+    });
+    recordFailure(sigError.code, sigError.message);
+  } else {
+    checks.push({
+      id: "event_sigs",
+      label: "Issuer dual/role Ed25519 signatures",
+      status: suspect ? "warn" : "pass",
+      detail: suspect
+        ? `${signatures.length} signature(s) valid, but key later revoked (flagged Suspect per ADR-04).`
+        : `${signatures.length} distinct role signature(s) verified (${signatures.map((s) => s.role).join(" + ")}).`,
+    });
+  }
 
-  // 5. RFC 9162 Merkle inclusion proof
-  let rootHashBytes: Uint8Array;
-  let auditPathBytes: Uint8Array[];
+  // 6. RFC 9162 Merkle inclusion proof
+  let rootHashBytes: Uint8Array | null = null;
+  let auditPathBytes: Uint8Array[] = [];
+  let merkleErr: { code: string; message: string } | null = null;
   try {
-    rootHashBytes = base64ToBytesStrict(checkpoint.root_hash_b64);
-    if (rootHashBytes.length !== HASH_LEN) {
+    const decodedRoot = base64ToBytesStrict(checkpoint.root_hash_b64);
+    if (decodedRoot.length !== HASH_LEN) {
       throw new BtlCryptoError("INVALID_ROOT_HASH", "Checkpoint root hash must be 32 bytes.");
     }
-    auditPathBytes = [];
+    rootHashBytes = decodedRoot;
+    const decodedPath: Uint8Array[] = [];
     for (const elem of parsed.inclusion_proof_b64) {
       if (typeof elem !== "string") {
         throw new BtlCryptoError("INVALID_INCLUSION_ELEMENT", "Inclusion proof element must be base64 string.");
@@ -540,92 +593,138 @@ export async function verifyProofBundle(
       if (raw.length !== HASH_LEN) {
         throw new BtlCryptoError("INVALID_INCLUSION_ELEMENT", "Inclusion proof hash must be 32 bytes.");
       }
-      auditPathBytes.push(raw);
+      decodedPath.push(raw);
     }
+    auditPathBytes = decodedPath;
   } catch (err) {
-    const msg = err instanceof BtlCryptoError ? err.message : "Malformed Merkle proof hashes.";
-    checks.push({ id: "merkle", label: "RFC 9162 Merkle inclusion proof", status: "fail", detail: msg });
-    return failClosed(checks, "MALFORMED_MERKLE_PROOF", msg);
+    merkleErr = {
+      code: "MALFORMED_MERKLE_PROOF",
+      message: err instanceof BtlCryptoError ? err.message : "Malformed Merkle proof hashes.",
+    };
   }
 
-  const leafBytes = canonicalize(event);
-  const inclusionOk = await verifyInclusionProof(
-    leafBytes,
-    parsed.leaf_index,
-    checkpoint.tree_size,
-    auditPathBytes,
-    rootHashBytes
-  );
-  if (!inclusionOk) {
-    const msg = "RFC 9162 inclusion proof does not reconstruct checkpoint root hash.";
-    checks.push({ id: "merkle", label: "RFC 9162 Merkle inclusion proof", status: "fail", detail: msg });
-    return failClosed(checks, "INCLUSION_PROOF_INVALID", msg);
-  }
-  checks.push({
-    id: "merkle",
-    label: "RFC 9162 Merkle inclusion proof",
-    status: "pass",
-    detail: `Leaf #${parsed.leaf_index} verified inside tree size ${checkpoint.tree_size} (${auditPathBytes.length} sibling hashes).`,
-  });
-
-  // 6. Origin pin + >= 2 distinct valid pinned witness C2SP v1.1.0 cosignatures
-  if (checkpoint.origin !== pinnedKeys.origin) {
-    const msg = `Checkpoint origin '${checkpoint.origin}' does not match pinned origin '${pinnedKeys.origin}'.`;
-    checks.push({ id: "witnesses", label: "C2SP v1.1.0 witness quorum (>=2 of 3)", status: "fail", detail: msg });
-    return failClosed(checks, "ORIGIN_MISMATCH", msg);
-  }
-  if (!checkpoint.extension_lines.every((l) => typeof l === "string")) {
-    const msg = "Checkpoint extension_lines must contain strings only.";
-    checks.push({ id: "witnesses", label: "C2SP v1.1.0 witness quorum (>=2 of 3)", status: "fail", detail: msg });
-    return failClosed(checks, "INVALID_EXTENSIONS", msg);
-  }
-
-  let verifiedWitnessNames: string[];
-  try {
-    verifiedWitnessNames = await verifyWitnessQuorum(
-      checkpoint.witness_cosignatures,
-      pinnedKeys.witnesses,
-      checkpoint.origin,
-      checkpoint.tree_size,
-      rootHashBytes,
-      checkpoint.extension_lines,
-      {
-        expectedBodyTime: checkpoint.timestamp,
-        minQuorum: pinnedKeys.min_witness_quorum,
+  if (!merkleErr && rootHashBytes !== null) {
+    if (checkpoint.tree_size > 1 && auditPathBytes.length === 0) {
+      merkleErr = {
+        code: "MISSING_INCLUSION_PROOF",
+        message: `Missing Merkle inclusion proof for logged entry (tree size ${checkpoint.tree_size}).`,
+      };
+    } else {
+      const leafBytes = canonicalize(event);
+      const inclusionOk = await verifyInclusionProof(
+        leafBytes,
+        parsed.leaf_index,
+        checkpoint.tree_size,
+        auditPathBytes,
+        rootHashBytes
+      );
+      if (!inclusionOk) {
+        merkleErr = {
+          code: "INCLUSION_PROOF_INVALID",
+          message: "RFC 9162 inclusion proof does not reconstruct checkpoint root hash.",
+        };
       }
-    );
-  } catch (err) {
-    const msg =
-      err instanceof BtlCryptoError
-        ? err.message
-        : "Witness cosignature quorum check failed.";
-    checks.push({ id: "witnesses", label: "C2SP v1.1.0 witness quorum (>=2 of 3)", status: "fail", detail: msg });
-    return failClosed(checks, "WITNESS_QUORUM_NOT_MET", msg);
+    }
   }
 
-  checks.push({
-    id: "witnesses",
-    label: "C2SP v1.1.0 witness quorum (>=2 of 3)",
-    status: "pass",
-    detail: `Verified ${verifiedWitnessNames.length} distinct pinned witnesses: ${verifiedWitnessNames.join(", ")}.`,
-  });
+  if (merkleErr) {
+    checks.push({
+      id: "merkle",
+      label: "RFC 9162 Merkle inclusion proof",
+      status: "fail",
+      detail: merkleErr.message,
+    });
+    recordFailure(merkleErr.code, merkleErr.message);
+  } else {
+    checks.push({
+      id: "merkle",
+      label: "RFC 9162 Merkle inclusion proof",
+      status: "pass",
+      detail: `Leaf #${parsed.leaf_index} verified inside tree size ${checkpoint.tree_size} (${auditPathBytes.length} sibling hashes).`,
+    });
+  }
 
-  // 7. Checkpoint age & staleness check (ADR-06 configurable STALE_CHECKPOINT_HOURS)
+  // 7. Origin pin + >= 2 distinct valid pinned witness C2SP v1.1.0 cosignatures
+  let verifiedWitnessNames: string[] = [];
+  let witnessErr: { code: string; message: string } | null = null;
+  if (checkpoint.origin !== pinnedKeys.origin) {
+    witnessErr = {
+      code: "ORIGIN_MISMATCH",
+      message: `Checkpoint origin '${checkpoint.origin}' does not match pinned origin '${pinnedKeys.origin}'.`,
+    };
+  } else if (!checkpoint.extension_lines.every((l) => typeof l === "string")) {
+    witnessErr = {
+      code: "INVALID_EXTENSIONS",
+      message: "Checkpoint extension_lines must contain strings only.",
+    };
+  } else if (rootHashBytes === null) {
+    witnessErr = {
+      code: "WITNESS_QUORUM_NOT_MET",
+      message: "Cannot verify witness cosignatures without a valid 32-byte checkpoint root hash.",
+    };
+  } else {
+    try {
+      verifiedWitnessNames = await verifyWitnessQuorum(
+        checkpoint.witness_cosignatures,
+        pinnedKeys.witnesses,
+        checkpoint.origin,
+        checkpoint.tree_size,
+        rootHashBytes,
+        checkpoint.extension_lines,
+        {
+          expectedBodyTime: checkpoint.timestamp,
+          minQuorum: pinnedKeys.min_witness_quorum,
+        }
+      );
+    } catch (err) {
+      witnessErr = {
+        code: "WITNESS_QUORUM_NOT_MET",
+        message:
+          err instanceof BtlCryptoError
+            ? err.message
+            : "Witness cosignature quorum check failed.",
+      };
+    }
+  }
+
+  if (witnessErr) {
+    checks.push({
+      id: "witnesses",
+      label: "C2SP v1.1.0 witness quorum (>=2 of 3)",
+      status: "fail",
+      detail: witnessErr.message,
+    });
+    recordFailure(witnessErr.code, witnessErr.message);
+  } else {
+    checks.push({
+      id: "witnesses",
+      label: "C2SP v1.1.0 witness quorum (>=2 of 3)",
+      status: "pass",
+      detail: `Verified ${verifiedWitnessNames.length} distinct pinned witnesses: ${verifiedWitnessNames.join(", ")}.`,
+    });
+  }
+
+  // 8. Checkpoint age & staleness check (ADR-06 configurable STALE_CHECKPOINT_HOURS)
   const checkpointDateUtc = new Date(checkpoint.timestamp * 1000).toISOString().replace(".000Z", "Z");
   const ageSec = Math.max(0, nowSec - checkpoint.timestamp);
   const checkpointAgeHours = Math.round((ageSec / 3600) * 10) / 10;
   const isStale = simulateStale || checkpointAgeHours > staleThresholdHours;
+  const clockNote = isPinnedReferenceClock ? " (pinned fixture clock)" : "";
 
   checks.push({
     id: "freshness",
     label: `Checkpoint freshness (threshold: ${staleThresholdHours}h)`,
     status: isStale ? "warn" : "pass",
     detail: simulateStale
-      ? `Simulated Stale Checkpoint (>24h) demo toggle active. Actual age: ${checkpointAgeHours}h.`
+      ? `Simulated stale checkpoint (>${staleThresholdHours}h) demo toggle active. Actual age: ${checkpointAgeHours}h${clockNote}.`
       : isStale
-        ? `Checkpoint is ${checkpointAgeHours}h old (exceeds ${staleThresholdHours}h threshold). Refresh online to check later revocations.`
-        : `Checkpoint is ${checkpointAgeHours}h old (within ${staleThresholdHours}h threshold).`,
+        ? `Checkpoint is ${checkpointAgeHours}h old${clockNote} (exceeds ${staleThresholdHours}h threshold). Refresh online to check later revocations.`
+        : `Checkpoint is ${checkpointAgeHours}h old${clockNote} (within ${staleThresholdHours}h threshold).`,
   });
+
+  if (failures.length > 0) {
+    return failClosed(checks, failures[0]!.code, failures[0]!.message);
+  }
 
   const decisionTime = typeof eventData.decision_time === "string" ? eventData.decision_time : null;
   const submissionTime =
@@ -674,6 +773,9 @@ export async function verifyProofBundle(
       checkpointDateUtc,
       checkpointAgeHours,
       isStale,
+      isPinnedReferenceClock,
+      isSimulatedStale: simulateStale,
+      staleThresholdHours,
       suspect,
       disputeState,
       verifiedWitnessNames,

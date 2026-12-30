@@ -16,6 +16,7 @@ export interface Translations {
   tabManage: string;
   tabAudit: string;
   statusConnected: string;
+  statusDegraded: string;
   statusOffline: string;
   footerAboutLimits: string;
   footerNote: string;
@@ -297,6 +298,7 @@ const EN: Translations = {
   tabManage: "Issue & Manage",
   tabAudit: "Audit",
   statusConnected: "Connected",
+  statusDegraded: "Degraded",
   statusOffline: "Offline",
   footerAboutLimits: "About & Limits",
   footerNote: "Synthetic prototype — not an official government portal",
@@ -661,6 +663,7 @@ const HI: Translations = {
   tabManage: "जारी करें व प्रबंधन",
   tabAudit: "निगरानी",
   statusConnected: "जुड़ा है",
+  statusDegraded: "धीमा/बाधित",
   statusOffline: "ऑफ़लाइन",
   footerAboutLimits: "जानकारी व सीमाएँ",
   footerNote: "केवल नमूना प्रोटोटाइप — यह आधिकारिक सरकारी पोर्टल नहीं है",
@@ -1020,6 +1023,7 @@ const MR: Translations = {
   tabManage: "दाखले व व्यवस्थापन",
   tabAudit: "तपासणी व सूचना",
   statusConnected: "जोडलेले",
+  statusDegraded: "मर्यादित",
   statusOffline: "ऑफलाइन",
   footerAboutLimits: "माहिती व मर्यादा",
   footerNote: "फक्त नमुना प्रोटोटाइप — हे अधिकृत सरकारी पोर्टल नाही",

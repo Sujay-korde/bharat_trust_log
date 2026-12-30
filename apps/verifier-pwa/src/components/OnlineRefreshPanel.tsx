@@ -44,9 +44,14 @@ interface LatestCheckpointResponse {
   origin?: string;
 }
 
+const SEEDED_REVENUE_REF = "urn:btl:seed:rev-01";
+
 interface OnlineRefreshPanelProps {
   recordRef: string;
   isOnline: boolean;
+  isSampleTestVector?: boolean;
+  onGoToManage?: (() => void) | undefined;
+  onNetworkFailure?: (() => void) | undefined;
 }
 
 function stateBadgeClass(state: string): string {
@@ -66,6 +71,9 @@ function stateBadgeClass(state: string): string {
 export const OnlineRefreshPanel: React.FC<OnlineRefreshPanelProps> = ({
   recordRef,
   isOnline,
+  isSampleTestVector = false,
+  onGoToManage,
+  onNetworkFailure,
 }) => {
   const { t } = useI18n();
   const [loading, setLoading] = useState(false);
@@ -73,22 +81,26 @@ export const OnlineRefreshPanel: React.FC<OnlineRefreshPanelProps> = ({
   const [history, setHistory] = useState<RecordHistoryResponse | null>(null);
   const [latestCheckpoint, setLatestCheckpoint] = useState<LatestCheckpointResponse | null>(null);
 
-  const handleRefresh = async () => {
+  const handleRefresh = async (targetRef: string) => {
     setLoading(true);
     setError(null);
     try {
-      const encodedRef = encodeURIComponent(recordRef);
+      const encodedRef = encodeURIComponent(targetRef);
       const [histRes, cpRes] = await Promise.all([
         fetch(`/api/btl/v1/records/${encodedRef}/history`),
         fetch(`/api/btl/v1/checkpoints/latest`),
       ]);
 
       if (!histRes.ok) {
-        throw new Error(
+        if (histRes.status >= 500) {
+          onNetworkFailure?.();
+        }
+        setError(
           histRes.status === 404
             ? t.refreshNotFound
             : `Online status check failed (HTTP ${histRes.status}).`
         );
+        return;
       }
       const histJson = (await histRes.json()) as RecordHistoryResponse;
       setHistory(histJson);
@@ -98,6 +110,7 @@ export const OnlineRefreshPanel: React.FC<OnlineRefreshPanelProps> = ({
         setLatestCheckpoint(cpJson);
       }
     } catch (err) {
+      onNetworkFailure?.();
       setError(
         err instanceof Error
           ? err.message
@@ -115,15 +128,48 @@ export const OnlineRefreshPanel: React.FC<OnlineRefreshPanelProps> = ({
           <h3 className="text-base font-semibold text-[#0F2942]">{t.refreshTitle}</h3>
           <p className="mt-0.5 text-sm text-[#4A6178]">{t.refreshSubtitle}</p>
         </div>
-        <button
-          type="button"
-          onClick={() => void handleRefresh()}
-          disabled={loading}
-          className="focus-ring inline-flex h-10 items-center rounded-lg border border-[#CBD5E1] bg-white px-4 text-sm font-medium text-[#0F2942] transition-colors hover:border-[#0F2942] hover:bg-[#F7F9FC] disabled:cursor-not-allowed disabled:opacity-60"
-        >
-          {loading ? t.refreshChecking : t.refreshBtn}
-        </button>
+        {!isSampleTestVector && (
+          <button
+            type="button"
+            onClick={() => void handleRefresh(recordRef)}
+            disabled={loading}
+            className="focus-ring inline-flex h-10 items-center rounded-lg border border-[#CBD5E1] bg-white px-4 text-sm font-medium text-[#0F2942] transition-colors hover:border-[#0F2942] hover:bg-[#F7F9FC] disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            {loading ? t.refreshChecking : t.refreshBtn}
+          </button>
+        )}
       </div>
+
+      {isSampleTestVector && (
+        <div
+          data-testid="sample-vector-online-notice"
+          className="mt-3 rounded-xl border border-[#CBD5E1] bg-[#F7F9FC] px-4 py-3.5 text-sm text-[#334E68]"
+        >
+          <p>
+            Standalone test vector — not seeded on the live demo log. Issue a live synthetic record
+            or inspect a seeded Revenue record to check live lineage.
+          </p>
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              disabled={loading}
+              onClick={() => void handleRefresh(SEEDED_REVENUE_REF)}
+              className="focus-ring inline-flex h-9 items-center rounded-lg border border-[#0F2942]/25 bg-white px-3.5 text-xs font-semibold text-[#0F2942] transition-colors hover:border-[#0F2942] hover:bg-[#EEF3F9] disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              {loading ? t.refreshChecking : `Inspect seeded record ${SEEDED_REVENUE_REF}`}
+            </button>
+            {onGoToManage && (
+              <button
+                type="button"
+                onClick={onGoToManage}
+                className="focus-ring inline-flex h-9 items-center rounded-lg px-3 text-xs font-semibold text-[#334E68] underline underline-offset-2 hover:text-[#0F2942]"
+              >
+                Open Department Officer
+              </button>
+            )}
+          </div>
+        </div>
+      )}
 
       {!isOnline && !history && !error && (
         <p className="mt-3 rounded-lg bg-[#FEF3C7]/70 px-3 py-2 text-xs text-[#92400E]">

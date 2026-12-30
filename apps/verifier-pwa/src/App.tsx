@@ -4,6 +4,7 @@ import { AppShell, type AppTab, type TextScale } from "./components/AppShell";
 import { DemoConsoleView, type DeptSection } from "./components/DemoConsoleView";
 import { MonitorsView } from "./components/MonitorsView";
 import { VerifierView } from "./components/VerifierView";
+import { useLogConnectivity } from "./hooks/useLogConnectivity";
 
 const TEXT_SCALE_KEY = "btl_text_scale";
 const HIGH_CONTRAST_KEY = "btl_high_contrast";
@@ -35,20 +36,11 @@ export const App: React.FC = () => {
   const [aboutOpen, setAboutOpen] = useState(false);
   const [textScale, setTextScale] = useState<TextScale>(readInitialTextScale);
   const [highContrast, setHighContrast] = useState<boolean>(readInitialContrast);
-  const [isOnline, setIsOnline] = useState<boolean>(
-    typeof navigator !== "undefined" ? navigator.onLine : true
-  );
-
-  useEffect(() => {
-    const handleOnline = () => setIsOnline(true);
-    const handleOffline = () => setIsOnline(false);
-    window.addEventListener("online", handleOnline);
-    window.addEventListener("offline", handleOffline);
-    return () => {
-      window.removeEventListener("online", handleOnline);
-      window.removeEventListener("offline", handleOffline);
-    };
-  }, []);
+  const {
+    status: connectivity,
+    isConnected,
+    reportFetchFailure,
+  } = useLogConnectivity();
 
   useEffect(() => {
     document.documentElement.style.fontSize = `${textScale}px`;
@@ -104,7 +96,8 @@ export const App: React.FC = () => {
           setActiveTab(tab);
           if (tab !== "demo") setFocusedDept(null);
         }}
-        isOnline={isOnline}
+        isOnline={isConnected}
+        connectivity={connectivity}
         textScale={textScale}
         onChangeTextScale={setTextScale}
         highContrast={highContrast}
@@ -114,17 +107,18 @@ export const App: React.FC = () => {
         <div key={activeTab} className="btl-reveal">
           {activeTab === "verify" && (
             <VerifierView
-              isOnline={isOnline}
+              isOnline={isConnected}
               onOpenAboutLimits={() => setAboutOpen(true)}
               onSelectScenario={handleSelectScenario}
               onGoToManage={() => handleSelectScenario("revenue")}
+              onNetworkFailure={reportFetchFailure}
               initialBundleJson={pendingBundleJson}
               onConsumeInitialBundle={() => setPendingBundleJson(null)}
             />
           )}
           {activeTab === "demo" && (
             <DemoConsoleView
-              isOnline={isOnline}
+              isOnline={isConnected}
               focusSection={focusedDept}
               onVerifyBundle={handleVerifyBundleFromManage}
             />

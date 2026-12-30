@@ -59,13 +59,19 @@ services:
 
   # TB-2: BTL Core Log Operator (Modular Monolith)
   tb2-btl:
-    image: python:3.12-slim
+    build:
+      context: .
+      dockerfile: services/btl-core/Dockerfile
     profiles: ["e2-runtime"]
-    command: ["python", "-c", "print('Stage E2 placeholder: BTL Core FastAPI Monolith (tb2-btl)')"]
     environment:
       BTL_ZONE: TB-2
       BTL_SERVICE: tb2-btl
       BTL_DB_PATH: /data/tb2-btl.db
+      BTL_OPERATOR_KEY_PATH: /run/secrets/keys/operator.pem
+      BTL_WITNESS_URLS: http://tb3-witness-1:8101,http://tb3-witness-2:8102,http://tb3-witness-3:8103
+      BTL_WITNESS_TIMEOUT_SEC: "2.0"
+      BTL_WITNESS_TOKENS_FILE: /run/secrets/keys/witness_tokens.json
+      BTL_PUBLIC_MANIFEST_PATH: /run/config/public-manifest.json
       CHECKPOINT_INTERVAL_SEC: "5"
       INCLUSION_DEADLINE_SEC: "60"
       BACKDATING_WINDOW_HOURS: "24"
@@ -82,14 +88,23 @@ services:
 
   # TB-3: Independent Oversight — 3 Witnesses + 2 Monitors
   tb3-witness-1:
-    image: python:3.12-slim
+    build:
+      context: .
+      dockerfile: services/witnesses/Dockerfile
     profiles: ["e3-runtime"]
-    command: ["python", "-c", "print('Stage E3 placeholder: Witness 1 (tb3-witness-1)')"]
     environment:
       BTL_ZONE: TB-3
       BTL_SERVICE: tb3-witness-1
+      BTL_WITNESS_NAME: tb3-witness-1
+      BTL_WITNESS_KEY_PATH: /run/secrets/keys/witness.pem
+      BTL_WITNESS_OPERATOR_TOKEN_SHA256_FILE: /run/secrets/keys/operator_token.sha256
+      BTL_PUBLIC_MANIFEST_PATH: /run/config/public-manifest.json
+      BTL_PINNED_LOG_ID: btl-demo-log-v1
+      BTL_PINNED_LOG_ORIGIN: btl.demo.local/log/v1
+      BTL_PINNED_OPERATOR_KEY_ID: btl-operator:operator:v1
       BTL_DB_PATH: /data/tb3-witness-1.db
       WITNESS_CLOCK_SKEW_SEC: "300"
+      BTL_WITNESS_PORT: "8101"
     ports:
       - "127.0.0.1:8101:8101"
     volumes:
@@ -100,14 +115,23 @@ services:
       - net_tb2_tb3
 
   tb3-witness-2:
-    image: python:3.12-slim
+    build:
+      context: .
+      dockerfile: services/witnesses/Dockerfile
     profiles: ["e3-runtime"]
-    command: ["python", "-c", "print('Stage E3 placeholder: Witness 2 (tb3-witness-2)')"]
     environment:
       BTL_ZONE: TB-3
       BTL_SERVICE: tb3-witness-2
+      BTL_WITNESS_NAME: tb3-witness-2
+      BTL_WITNESS_KEY_PATH: /run/secrets/keys/witness.pem
+      BTL_WITNESS_OPERATOR_TOKEN_SHA256_FILE: /run/secrets/keys/operator_token.sha256
+      BTL_PUBLIC_MANIFEST_PATH: /run/config/public-manifest.json
+      BTL_PINNED_LOG_ID: btl-demo-log-v1
+      BTL_PINNED_LOG_ORIGIN: btl.demo.local/log/v1
+      BTL_PINNED_OPERATOR_KEY_ID: btl-operator:operator:v1
       BTL_DB_PATH: /data/tb3-witness-2.db
       WITNESS_CLOCK_SKEW_SEC: "300"
+      BTL_WITNESS_PORT: "8102"
     ports:
       - "127.0.0.1:8102:8102"
     volumes:
@@ -118,14 +142,23 @@ services:
       - net_tb2_tb3
 
   tb3-witness-3:
-    image: python:3.12-slim
+    build:
+      context: .
+      dockerfile: services/witnesses/Dockerfile
     profiles: ["e3-runtime"]
-    command: ["python", "-c", "print('Stage E3 placeholder: Witness 3 (tb3-witness-3)')"]
     environment:
       BTL_ZONE: TB-3
       BTL_SERVICE: tb3-witness-3
+      BTL_WITNESS_NAME: tb3-witness-3
+      BTL_WITNESS_KEY_PATH: /run/secrets/keys/witness.pem
+      BTL_WITNESS_OPERATOR_TOKEN_SHA256_FILE: /run/secrets/keys/operator_token.sha256
+      BTL_PUBLIC_MANIFEST_PATH: /run/config/public-manifest.json
+      BTL_PINNED_LOG_ID: btl-demo-log-v1
+      BTL_PINNED_LOG_ORIGIN: btl.demo.local/log/v1
+      BTL_PINNED_OPERATOR_KEY_ID: btl-operator:operator:v1
       BTL_DB_PATH: /data/tb3-witness-3.db
       WITNESS_CLOCK_SKEW_SEC: "300"
+      BTL_WITNESS_PORT: "8103"
     ports:
       - "127.0.0.1:8103:8103"
     volumes:

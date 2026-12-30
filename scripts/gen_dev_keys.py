@@ -182,18 +182,37 @@ def generate_dev_keys(
             "public_key_b64": pub_b64,
         }
 
-    # TB-3: 3 Independent Witnesses
+    # TB-3: 3 Independent Witnesses (distinct Ed25519 keys + distinct operator bearer tokens)
+    witness_operator_tokens: dict[str, str] = {}
     for witness_name in WITNESS_SERVICES:
         priv_path = private_root / witness_name / "witness.pem"
         pub_b64, raw_pub = _generate_ed25519_pair(priv_path)
         c2sp_id = _c2sp_witness_key_id(witness_name, raw_pub)
+
+        # Distinct operator->witness bearer token: plaintext ONLY in TB-2 private dir;
+        # SHA-256 hex digest ONLY in that witness's private dir (never in public manifest!).
+        op_token = secrets.token_urlsafe(32)
+        op_token_sha256 = hashlib.sha256(op_token.encode("utf-8")).hexdigest()
+        _write_private_bytes(
+            private_root / witness_name / "operator_token.sha256",
+            (op_token_sha256 + "\n").encode("ascii"),
+        )
+        witness_operator_tokens[witness_name] = op_token
+
         manifest["trust_zones"]["TB-3"]["witnesses"][witness_name] = {
             "witness_name": witness_name,
             "key_id": f"{witness_name}:v1",
             "c2sp_key_id_hex": c2sp_id.hex(),
             "alg": "Ed25519",
             "public_key_b64": pub_b64,
+            "operator_token_present": True,
         }
+
+    # Write per-witness raw operator tokens strictly into TB-2 private dir (git-ignored)
+    _write_private_bytes(
+        private_root / "tb2-btl" / "witness_tokens.json",
+        (json.dumps(witness_operator_tokens, indent=2, sort_keys=True) + "\n").encode("utf-8"),
+    )
 
     # TB-4: Ephemeral holder template (demo fixture only; prod generates fresh per bundle)
     holder_priv_path = private_root / "tb4-holder-template" / "ephemeral_holder.pem"

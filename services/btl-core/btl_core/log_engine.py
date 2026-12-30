@@ -353,13 +353,29 @@ class LogEngine:
                 consistency_path = self._tree.consistency_proof(latest.tree_size, current_size)
             consistency_b64 = [base64.b64encode(node).decode("ascii") for node in consistency_path]
 
-        raw_cosigs = witness_client.request_cosign(
-            checkpoint_text=checkpoint_text,
-            operator_sig_line=operator_sig_line,
-            tree_size=current_size,
-            root_hash_b64=root_b64,
-            consistency_proof=consistency_b64,
-        )
+        def _proof_for(old_size: int, new_size: int) -> list[str]:
+            with self._lock:
+                proof = self._tree.consistency_proof(old_size, new_size)
+            return [base64.b64encode(node).decode("ascii") for node in proof]
+
+        catchup_fn = getattr(witness_client, "request_cosign_with_proof_fn", None)
+        if callable(catchup_fn):
+            raw_cosigs = catchup_fn(
+                checkpoint_text=checkpoint_text,
+                operator_sig_line=operator_sig_line,
+                tree_size=current_size,
+                root_hash_b64=root_b64,
+                consistency_proof=consistency_b64,
+                consistency_proof_fn=_proof_for,
+            )
+        else:
+            raw_cosigs = witness_client.request_cosign(
+                checkpoint_text=checkpoint_text,
+                operator_sig_line=operator_sig_line,
+                tree_size=current_size,
+                root_hash_b64=root_b64,
+                consistency_proof=consistency_b64,
+            )
 
         # Normalize pinned pubkeys and verify every returned cosignature cryptographically.
         decoded_pins: dict[str, Ed25519PublicKey] = {}

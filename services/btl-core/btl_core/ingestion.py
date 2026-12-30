@@ -11,7 +11,8 @@ from __future__ import annotations
 import hashlib
 import json
 import sqlite3
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any
@@ -171,6 +172,18 @@ class IngestionService:
             raise RuntimeError("A SQLite connection must be supplied to IngestionService.")
         return target
 
+    @contextmanager
+    def _guarded_write_tx(self, conn: sqlite3.Connection) -> Iterator[sqlite3.Connection]:
+        """Run ``BEGIN IMMEDIATE`` and resync in-memory Merkle tree if rolled back."""
+        prev_size = self._log_engine.tree_size
+        try:
+            with write_tx(conn):
+                yield conn
+        except BaseException:
+            if self._log_engine.tree_size != prev_size:
+                self._log_engine.sync_from_db(conn)
+            raise
+
     def _parse_raw_object(self, raw_bytes: bytes | bytearray | memoryview) -> dict[str, Any]:
         if len(raw_bytes) > self._settings.max_payload_bytes:
             raise PayloadTooLargeError()
@@ -285,7 +298,7 @@ class IngestionService:
         raw_obj = self._parse_raw_object(raw_bytes)
         pending_audit: tuple[BtlCoreError, str | None, str | None, str] | None = None
 
-        with write_tx(active_conn):
+        with self._guarded_write_tx(active_conn):
             ctx = _TxContext(active_conn)
 
             # Step 3: Auth & active org & source URI BEFORE idempotency (prevents probing!)
@@ -466,7 +479,7 @@ class IngestionService:
         active_conn = self._resolve_conn(conn)
         raw_obj = self._parse_raw_object(raw_bytes)
 
-        with write_tx(active_conn):
+        with self._guarded_write_tx(active_conn):
             ctx = _TxContext(active_conn)
             org = self._authenticate_org_and_source(ctx, bearer_token, raw_obj)
             if org.org_id != org_id:
@@ -550,98 +563,115 @@ class IngestionService:
         bearer_token: str,
         request_id: str,
         *,
+        expected_old_key_id: str | None = None,
         conn: sqlite3.Connection | None = None,
     ) -> IngestionResult:
         """Handle ``gov.issuer.key.rotated`` (old_admin + new_key_pop PoP)."""
         del request_id
         active_conn = self._resolve_conn(conn)
         raw_obj = self._parse_raw_object(raw_bytes)
+        appended = False
 
-        with write_tx(active_conn):
-            ctx = _TxContext(active_conn)
-            org = self._authenticate_org_and_source(ctx, bearer_token, raw_obj)
-            if org.org_id != org_id:
-                raise ForbiddenError("ORG_SCOPE_MISMATCH", "Token does not match target org.")
+        try:
+            with self._guarded_write_tx(active_conn):
+                ctx = _TxContext(active_conn)
+                org = self._authenticate_org_and_source(ctx, bearer_token, raw_obj)
+                if org.org_id != org_id:
+                    raise ForbiddenError("ORG_SCOPE_MISMATCH", "Token does not match target org.")
 
-            canon_bytes, canonical_hash = self._canonical_bytes_and_hash(raw_obj)
-            try:
-                envelope = parse_cloud_event_dict(raw_obj)
-            except ContractError as exc:
-                raise _translate_contract_error(exc) from exc
+                canon_bytes, canonical_hash = self._canonical_bytes_and_hash(raw_obj)
+                try:
+                    envelope = parse_cloud_event_dict(raw_obj)
+                except ContractError as exc:
+                    raise _translate_contract_error(exc) from exc
 
-            if not isinstance(envelope.data, IssuerKeyRotatedData):
-                raise SchemaValidationError("Expected gov.issuer.key.rotated payload.")
-            if envelope.data.target_org_id != org_id:
-                raise ForbiddenError("ORG_SCOPE_MISMATCH", "target_org_id must match route org.")
-
-            next_index = self._next_leaf_index(ctx)
-            key_map: dict[str, Ed25519PublicKey] = {}
-            for sig in envelope.signatures:
-                if sig.role == "old_admin":
-                    check = ctx.registry.is_key_valid_at_index(
-                        org_id, sig.key_id, "key_admin", next_index
+                if not isinstance(envelope.data, IssuerKeyRotatedData):
+                    raise SchemaValidationError("Expected gov.issuer.key.rotated payload.")
+                if envelope.data.target_org_id != org_id:
+                    raise ForbiddenError(
+                        "ORG_SCOPE_MISMATCH", "target_org_id must match route org."
                     )
-                    if not check.valid or check.key is None:
-                        raise KeyRevokedError()
-                    key_map[sig.key_id] = decode_ed25519_public_key(check.key.public_key_b64)
-                elif sig.role == "new_key_pop":
-                    if sig.key_id != envelope.data.new_key_id:
-                        raise InvalidSignaturesError(
-                            "new_key_pop signature key_id must match new_key_id."
+                if (
+                    expected_old_key_id is not None
+                    and envelope.data.old_key_id != expected_old_key_id
+                ):
+                    raise ForbiddenError(
+                        "KEY_SCOPE_MISMATCH", "old_key_id must match route key_id."
+                    )
+
+                next_index = self._next_leaf_index(ctx)
+                key_map: dict[str, Ed25519PublicKey] = {}
+                for sig in envelope.signatures:
+                    if sig.role == "old_admin":
+                        check = ctx.registry.is_key_valid_at_index(
+                            org_id, sig.key_id, "key_admin", next_index
                         )
-                    key_map[sig.key_id] = decode_ed25519_public_key(
-                        envelope.data.new_public_key_b64
-                    )
+                        if not check.valid or check.key is None:
+                            raise KeyRevokedError()
+                        key_map[sig.key_id] = decode_ed25519_public_key(check.key.public_key_b64)
+                    elif sig.role == "new_key_pop":
+                        if sig.key_id != envelope.data.new_key_id:
+                            raise InvalidSignaturesError(
+                                "new_key_pop signature key_id must match new_key_id."
+                            )
+                        key_map[sig.key_id] = decode_ed25519_public_key(
+                            envelope.data.new_public_key_b64
+                        )
 
-            try:
-                verify_envelope_signatures(raw_obj, lambda kid: key_map.get(kid))
-            except (SignerPolicyError, SignatureVerificationError, CryptoError) as exc:
-                raise InvalidSignaturesError(exc.message) from exc
+                try:
+                    verify_envelope_signatures(raw_obj, lambda kid: key_map.get(kid))
+                except (SignerPolicyError, SignatureVerificationError, CryptoError) as exc:
+                    raise InvalidSignaturesError(exc.message) from exc
 
-            accepted_at = self._check_timestamps(
-                envelope.data.decision_time, envelope.data.submission_class
-            )
-            ctx.registry.apply_key_event(
-                event_type=envelope.type,
-                org_id=org_id,
-                key_id=envelope.data.old_key_id,
-                log_index=next_index,
-                new_key_id=envelope.data.new_key_id,
-                new_public_key_b64=envelope.data.new_public_key_b64,
-                cutover_mode=envelope.data.cutover_mode,
-            )
-            leaf = self._log_engine.append_leaf_in_tx(
-                active_conn,
-                event_id=envelope.id,
-                source=envelope.source,
-                event_type=envelope.type,
-                subject=envelope.subject,
-                canonical_hash=canonical_hash,
-                envelope_bytes=canon_bytes,
-                submission_class=envelope.data.submission_class,
-                decision_time=envelope.data.decision_time,
-                submission_time=envelope.data.submission_time,
-                accepted_at=_format_utc(accepted_at),
-                log_repo=ctx.log_repo,
-                checkpoint_repo=ctx.cp_repo,
-            )
-            receipt = self._make_receipt(envelope.id, canonical_hash, accepted_at)
-            ctx.idem_repo.insert(
-                IdempotencyRecord(
-                    source=envelope.source,
-                    event_id=envelope.id,
-                    canonical_hash=canonical_hash,
-                    receipt_json=json.dumps(receipt, sort_keys=True),
-                    leaf_index=leaf.leaf_index,
-                    inclusion_status="included",
+                accepted_at = self._check_timestamps(
+                    envelope.data.decision_time, envelope.data.submission_class
                 )
-            )
-            return IngestionResult(
-                http_status=202,
-                body={"status": "accepted", "receipt": receipt, "leaf_index": leaf.leaf_index},
-                leaf=leaf,
-                receipt=receipt,
-            )
+                ctx.registry.apply_key_event(
+                    event_type=envelope.type,
+                    org_id=org_id,
+                    key_id=envelope.data.old_key_id,
+                    log_index=next_index,
+                    new_key_id=envelope.data.new_key_id,
+                    new_public_key_b64=envelope.data.new_public_key_b64,
+                    cutover_mode=envelope.data.cutover_mode,
+                )
+                leaf = self._log_engine.append_leaf_in_tx(
+                    active_conn,
+                    event_id=envelope.id,
+                    source=envelope.source,
+                    event_type=envelope.type,
+                    subject=envelope.subject,
+                    canonical_hash=canonical_hash,
+                    envelope_bytes=canon_bytes,
+                    submission_class=envelope.data.submission_class,
+                    decision_time=envelope.data.decision_time,
+                    submission_time=envelope.data.submission_time,
+                    accepted_at=_format_utc(accepted_at),
+                    log_repo=ctx.log_repo,
+                    checkpoint_repo=ctx.cp_repo,
+                )
+                appended = True
+                receipt = self._make_receipt(envelope.id, canonical_hash, accepted_at)
+                ctx.idem_repo.insert(
+                    IdempotencyRecord(
+                        source=envelope.source,
+                        event_id=envelope.id,
+                        canonical_hash=canonical_hash,
+                        receipt_json=json.dumps(receipt, sort_keys=True),
+                        leaf_index=leaf.leaf_index,
+                        inclusion_status="included",
+                    )
+                )
+                return IngestionResult(
+                    http_status=202,
+                    body={"status": "accepted", "receipt": receipt, "leaf_index": leaf.leaf_index},
+                    leaf=leaf,
+                    receipt=receipt,
+                )
+        except BaseException:
+            if appended:
+                self._log_engine.sync_from_db(active_conn)
+            raise
 
     def revoke_key(
         self,
@@ -657,7 +687,7 @@ class IngestionService:
         active_conn = self._resolve_conn(conn)
         raw_obj = self._parse_raw_object(raw_bytes)
 
-        with write_tx(active_conn):
+        with self._guarded_write_tx(active_conn):
             ctx = _TxContext(active_conn)
             org = self._authenticate_org_and_source(ctx, bearer_token, raw_obj)
             if org.org_id != org_id:
@@ -772,7 +802,7 @@ class IngestionService:
         if not isinstance(envelope.data, RecordDisputeRaisedData):
             raise SchemaValidationError("Expected gov.record.dispute.raised payload.")
 
-        with write_tx(active_conn):
+        with self._guarded_write_tx(active_conn):
             ctx = _TxContext(active_conn)
             target_leaf = ctx.log_repo.get_by_event_id(envelope.data.target_event_id)
             if target_leaf is None:
@@ -862,7 +892,7 @@ class IngestionService:
         active_conn = self._resolve_conn(conn)
         raw_obj = self._parse_raw_object(raw_bytes)
 
-        with write_tx(active_conn):
+        with self._guarded_write_tx(active_conn):
             ctx = _TxContext(active_conn)
             org = self._authenticate_org_and_source(ctx, bearer_token, raw_obj)
             canon_bytes, canonical_hash = self._canonical_bytes_and_hash(raw_obj)

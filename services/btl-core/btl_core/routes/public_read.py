@@ -9,11 +9,21 @@ from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Query, Request
 from fastapi.responses import JSONResponse
+from packages.btl_contracts.errors import ContractError
+from packages.btl_contracts.errors import PayloadTooLargeError as ContractPayloadTooLargeError
 from packages.btl_contracts.events import PROHIBITED_FIELD_NAMES
+from packages.btl_contracts.safe_json import parse_safe_json_object
 from packages.btl_crypto.canonical import public_key_raw_bytes
 from pydantic import BaseModel, ConfigDict, Field
+from pydantic import ValidationError as PydanticValidationError
 
-from btl_core.errors import InvalidJsonError, InvalidRangeError, NotFoundError
+from btl_core.errors import (
+    InvalidJsonError,
+    InvalidRangeError,
+    NotFoundError,
+    PayloadTooLargeError,
+    SchemaValidationError,
+)
 from btl_core.lifecycle import is_rti_overdue_30d
 from btl_core.log_engine import NON_LEGAL_DISCLAIMER
 from btl_core.models import CheckpointRecord, MerkleLeafRecord
@@ -335,10 +345,20 @@ def _contains_prohibited_key(obj: Any) -> bool:
 )
 async def verify_online(
     request: Request,
-    payload: VerifyBundleRequest,
     conn: Annotated[sqlite3.Connection, Depends(get_db_conn)],
 ) -> dict[str, Any]:
     """Verify BTL:v1 commitment, signatures at leaf_index, inclusion, and >=2/3 witnesses."""
+    raw_bytes = await request.body()
+    try:
+        parsed = parse_safe_json_object(raw_bytes)
+    except ContractPayloadTooLargeError as exc:
+        raise PayloadTooLargeError() from exc
+    except ContractError as exc:
+        raise InvalidJsonError(code=exc.code, message=exc.message) from exc
+    try:
+        payload = VerifyBundleRequest.model_validate(parsed)
+    except PydanticValidationError as exc:
+        raise SchemaValidationError("Verify request payload failed strict validation.") from exc
     if _contains_prohibited_key(payload.record_doc):
         # Strictly reject prohibited metadata keys without echoing them.
         raise InvalidJsonError(

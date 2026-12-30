@@ -8,10 +8,20 @@ from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import JSONResponse
+from packages.btl_contracts.errors import ContractError
+from packages.btl_contracts.errors import PayloadTooLargeError as ContractPayloadTooLargeError
+from packages.btl_contracts.safe_json import parse_safe_json_object
 from pydantic import BaseModel, ConfigDict, Field
+from pydantic import ValidationError as PydanticValidationError
 
 from btl_core.db import write_tx
-from btl_core.errors import ForbiddenError, NotFoundError
+from btl_core.errors import (
+    ForbiddenError,
+    InvalidJsonError,
+    NotFoundError,
+    PayloadTooLargeError,
+    SchemaValidationError,
+)
 from btl_core.middleware import get_request_id
 from btl_core.repositories.sqlite import SqliteKeyRepo, SqliteOrgRepo
 from btl_core.routes.deps import (
@@ -68,10 +78,22 @@ def _require_onboarding_principal(request: Request, conn: sqlite3.Connection) ->
 )
 async def register_organization(
     request: Request,
-    payload: OrgRegistrationRequest,
     conn: Annotated[sqlite3.Connection, Depends(get_db_conn)],
 ) -> JSONResponse:
     """Create a Pending organization record strictly separate from key activation."""
+    raw_bytes = await request.body()
+    try:
+        parsed = parse_safe_json_object(raw_bytes)
+    except ContractPayloadTooLargeError as exc:
+        raise PayloadTooLargeError() from exc
+    except ContractError as exc:
+        raise InvalidJsonError(code=exc.code, message=exc.message) from exc
+    try:
+        payload = OrgRegistrationRequest.model_validate(parsed)
+    except PydanticValidationError as exc:
+        raise SchemaValidationError(
+            "Organization registration payload failed strict validation."
+        ) from exc
     with write_tx(conn):
         _require_onboarding_principal(request, conn)
         registry = make_registry(conn)
@@ -181,7 +203,6 @@ async def rotate_key(
     conn: Annotated[sqlite3.Connection, Depends(get_db_conn)],
 ) -> JSONResponse:
     """Append gov.issuer.key.rotated transitioning old key to Retiring/Retired."""
-    del key_id
     token = extract_bearer_token(request)
     raw_bytes = await request.body()
     request_id = get_request_id(request)
@@ -191,6 +212,7 @@ async def rotate_key(
         raw_bytes,
         token,
         request_id,
+        expected_old_key_id=key_id,
         conn=conn,
     )
     return JSONResponse(status_code=result.http_status, content=result.body)

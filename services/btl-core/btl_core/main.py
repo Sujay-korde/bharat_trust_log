@@ -60,6 +60,7 @@ from btl_core.routes import (
     orgs_keys_router,
     public_read_router,
 )
+from btl_core.witness_client import HttpWitnessClient
 
 ClockFn = Callable[[], datetime]
 
@@ -158,7 +159,18 @@ def create_app(
 ) -> FastAPI:
     """Create and configure the hardened BTL Core FastAPI application (OpenAPI 3.1.0)."""
     resolved_settings = settings or load_settings_from_env()
-    resolved_witness: WitnessClient = witness_client or _NoOpWitnessClient()
+    if witness_client is not None:
+        resolved_witness: WitnessClient = witness_client
+    elif resolved_settings.witness_urls:
+        resolved_witness = HttpWitnessClient(
+            witness_urls=resolved_settings.witness_urls,
+            pinned_witness_pubkeys=resolved_settings.pinned_witness_pubkeys,
+            operator_tokens=resolved_settings.witness_operator_tokens,
+            timeout_sec=resolved_settings.witness_timeout_sec,
+            clock_skew_sec=resolved_settings.witness_clock_skew_sec,
+        )
+    else:
+        resolved_witness = _NoOpWitnessClient()
     resolved_clock: ClockFn = clock or _default_clock
     onboarding_org_id = "btl-onboarding-auth"
     if resolved_settings.bootstrap_config_path is not None:

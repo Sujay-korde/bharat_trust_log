@@ -1,0 +1,62 @@
+# Third-Party Licenses & Supply-Chain Inventory (`LICENSES.md`)
+
+> Maintained for **INCURSION 2027 · Track 4 compliance**. All external agent skills were selectively installed/copied (never `--all`) and statically scanned before activation.
+
+## External Agent Skills (`.agents/skills/` & `.agents/agents/`)
+
+| Skill / Asset | Source Repository | License | Notes |
+|---|---|---|---|
+| `spec-driven-development` | `https://github.com/addyosmani/agent-skills` | MIT License (© 2025 Addy Osmani) | Instruction-only markdown |
+| `constraint-driven-development` | `https://github.com/addyosmani/agent-skills` | MIT License (© 2025 Addy Osmani) | Includes `scripts/quality-gate.mjs` (local check, no network/secrets) |
+| `planning-and-task-breakdown` | `https://github.com/addyosmani/agent-skills` | MIT License (© 2025 Addy Osmani) | Instruction-only markdown |
+| `incremental-implementation` | `https://github.com/addyosmani/agent-skills` | MIT License (© 2025 Addy Osmani) | Instruction-only markdown |
+| `test-driven-development` | `https://github.com/addyosmani/agent-skills` | MIT License (© 2025 Addy Osmani) | Instruction-only markdown |
+| `debugging-and-error-recovery` | `https://github.com/addyosmani/agent-skills` | MIT License (© 2025 Addy Osmani) | Instruction-only markdown |
+| `code-review-and-quality` | `https://github.com/addyosmani/agent-skills` | MIT License (© 2025 Addy Osmani) | Instruction-only markdown |
+| `agents/security-auditor.md` | `https://github.com/addyosmani/agent-skills` | MIT License (© 2025 Addy Osmani) | Stored in `.agents/agents/security-auditor.md` |
+| `api-design-principles` | `@rmyndharis/antigravity-skills` (npm) | See upstream package license | Includes `assets/rest-api-template.py` (clean template) |
+| `backend-architect` | `@rmyndharis/antigravity-skills` (npm) | See upstream package license | Instruction-only markdown |
+| `python-development-python-scaffold` | `@rmyndharis/antigravity-skills` (npm) | See upstream package license | Instruction-only markdown |
+| `security-auditor` | `@rmyndharis/antigravity-skills` (npm) | See upstream package license | Instruction-only markdown |
+| `security-scanning-security-hardening` | `@rmyndharis/antigravity-skills` (npm) | See upstream package license | Instruction-only markdown |
+| `requirements-scoping` | `https://github.com/proyecto26/system-design-skills` | MIT License (© 2026 Proyecto 26) | Instruction-only markdown |
+| `back-of-the-envelope` | `https://github.com/proyecto26/system-design-skills` | MIT License (© 2026 Proyecto 26) | Includes `scripts/botec.py` & `test_botec.py` (pure math, no network/secrets) |
+| `resilience-failure` | `https://github.com/proyecto26/system-design-skills` | MIT License (© 2026 Proyecto 26) | Instruction-only markdown |
+| `system-design` | `https://github.com/proyecto26/system-design-skills` | MIT License (© 2026 Proyecto 26) | Instruction-only markdown |
+| `ui-ux-pro-max` | `https://github.com/nextlevelbuilder/ui-ux-pro-max-skill` | MIT License (© 2024 Next Level Builder) | Local data & Python search helpers; see scan summary below |
+
+## Project-Local BTL Skills (Author-Created, Instruction-Only)
+
+| Skill | Location | License |
+|---|---|---|
+| `btl-crypto-check` | `.agents/skills/btl-crypto-check/SKILL.md` | Project repository |
+| `btl-security-auth-review` | `.agents/skills/btl-security-auth-review/SKILL.md` | Project repository |
+| `btl-civic-ui-ux` | `.agents/skills/btl-civic-ui-ux/SKILL.md` | Project repository |
+| `btl-verify-gate` | `.agents/skills/btl-verify-gate/SKILL.md` | Project repository |
+
+## Python Runtime & Dev Dependencies (`pyproject.toml`, Stage E0)
+
+| Package | Version (`.venv` Py 3.12) | Scope | License (SPDX) | Role |
+|---|---|---|---|---|
+| `pydantic` | `2.14.4` (`>=2.7,<3.0`) | Runtime | `MIT` | Strict `extra="forbid"` CloudEvents v1.0 & 24-event schemas, Draft 2020-12 export |
+| `pydantic-core` | `2.50.5` | Runtime (transitive) | `MIT` | Pydantic v2 validation engine |
+| `annotated-types` | `0.9.0` | Runtime (transitive) | `MIT` | Type constraint metadata |
+| `typing-extensions` | `4.16.0` | Runtime (transitive) | `PSF-2.0` | Typing backports/helpers |
+| `typing-inspection` | `0.4.5` | Runtime (transitive) | `MIT` | Runtime typing introspection |
+| `cryptography` | `51.0.1` (`>=42.0`) | Runtime | `Apache-2.0 OR BSD-3-Clause` | Ed25519 signing/verification, HMAC-SHA256, SHA-256 |
+| `cffi` | `2.1.1` | Runtime (transitive) | `MIT` | C FFI bindings for `cryptography` |
+| `pycparser` | `3.12` | Runtime (transitive) | `BSD-3-Clause` | C parser for `cffi` |
+| `rfc8785` | `0.1.4` (`>=0.1.4,<1.0`) | Runtime | `Apache-2.0` | Trail of Bits RFC 8785 JSON Canonicalization Scheme (JCS) |
+| `pytest` | `9.2.0` | Dev | `MIT` | Test runner |
+| `hypothesis` | `6.179.0` | Dev | `MPL-2.0` | Property-based fuzz testing |
+| `ruff` | `0.17.8` | Dev | `MIT` | Linter & static hygiene checks |
+| `mypy` | `2.5.0` | Dev | `MIT` | Strict static type checker |
+| `iniconfig` / `packaging` / `pluggy` / `pygments` / `colorama` / `sortedcontainers` / `pathspec` / `mypy-extensions` / `librt` / `ast-serialize` | Installed in `.venv` | Dev (transitive) | `MIT` / `BSD-2-Clause` / `Apache-2.0` | Test, lint, and typecheck support libraries |
+
+## Security & Supply-Chain Inspection Summary (2026-12-29)
+- Scanned all `*.sh`, `*.ps1`, `*.py`, `*.js`, `*.mjs`, `*.ts`, `*.bat`, `*.cmd` files in `.agents/skills/`.
+- **Non-test scripts checked:** `rest-api-template.py`, `botec.py`, `quality-gate.mjs`, `core.py`, `design_system.py`, `preview.py`, `reasoning_contract.py`, `search.py`, `validate_data.py`.
+- **Findings:** Zero `curl | bash` installers, zero outbound HTTP/network calls (`requests`/`httpx`/`fetch`/`axios`/`urllib.request`), zero `subprocess`/`os.system`/`eval`/`exec`, and zero API key reads.
+  - `ui-ux-pro-max/scripts/design_system.py:977`: reads `os.environ.get('COLORTERM', '')` for ANSI terminal colors.
+  - `ui-ux-pro-max/scripts/validate_data.py:29`: imports `urllib.parse` only (`parse_qs`, `quote_plus`, `urlsplit`) for URL string validation.
+  - Unit tests under `ui-ux-pro-max/scripts/tests/` use `subprocess.run` strictly to invoke local CLI scripts and test an error message mentioning `GOOGLE_FONTS_API_KEY`.

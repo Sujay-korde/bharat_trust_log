@@ -1,0 +1,2857 @@
+{
+  "$defs": {
+    "IssuerKeyRegisteredData": {
+      "additionalProperties": false,
+      "properties": {
+        "allowed_event_types": {
+          "items": {
+            "enum": [
+              "gov.record.issued",
+              "gov.record.corrected",
+              "gov.record.revoked",
+              "gov.record.reinstated",
+              "gov.land.registration.recorded",
+              "gov.land.mutation.initiated",
+              "gov.land.notice.issued",
+              "gov.land.notice.served",
+              "gov.land.objection.recorded",
+              "gov.land.mutation.certified",
+              "gov.land.ror.updated",
+              "gov.land.mutation.corrected",
+              "gov.rti.application.received",
+              "gov.rti.application.assigned",
+              "gov.rti.application.transferred",
+              "gov.rti.response.issued",
+              "gov.rti.response.supplemented",
+              "gov.rti.appeal.received",
+              "gov.rti.appeal.decided",
+              "gov.issuer.key.registered",
+              "gov.issuer.key.rotated",
+              "gov.issuer.key.revoked",
+              "gov.record.dispute.raised",
+              "gov.record.dispute.resolved"
+            ],
+            "type": "string"
+          },
+          "maxItems": 24,
+          "minItems": 1,
+          "title": "Allowed Event Types",
+          "type": "array"
+        },
+        "coverage_start_date": {
+          "maxLength": 10,
+          "minLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+          "title": "Coverage Start Date",
+          "type": "string"
+        },
+        "decision_time": {
+          "maxLength": 32,
+          "minLength": 20,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\\.[0-9]{1,6})?(?:Z|\\+00:00)$",
+          "title": "Decision Time",
+          "type": "string"
+        },
+        "issuer_id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9._:-]{1,128}$",
+          "title": "Issuer Id",
+          "type": "string"
+        },
+        "key_id": {
+          "maxLength": 64,
+          "minLength": 4,
+          "pattern": "^[A-Za-z0-9._:-]{4,64}$",
+          "title": "Key Id",
+          "type": "string"
+        },
+        "public_key_b64": {
+          "maxLength": 44,
+          "minLength": 44,
+          "pattern": "^[A-Za-z0-9+/]{43}=$",
+          "title": "Public Key B64",
+          "type": "string"
+        },
+        "role_enum": {
+          "enum": [
+            "preparer",
+            "approver",
+            "service",
+            "officer",
+            "key_admin",
+            "security_auth",
+            "onboarding_auth",
+            "reviewer"
+          ],
+          "title": "Role Enum",
+          "type": "string"
+        },
+        "schema_version": {
+          "const": "1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "submission_class": {
+          "enum": [
+            "NORMAL",
+            "LATE_SUBMISSION",
+            "BACKFILL"
+          ],
+          "title": "Submission Class",
+          "type": "string"
+        },
+        "submission_time": {
+          "maxLength": 32,
+          "minLength": 20,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\\.[0-9]{1,6})?(?:Z|\\+00:00)$",
+          "title": "Submission Time",
+          "type": "string"
+        },
+        "target_org_id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9._:-]{1,128}$",
+          "title": "Target Org Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "schema_version",
+        "issuer_id",
+        "decision_time",
+        "submission_time",
+        "submission_class",
+        "coverage_start_date",
+        "target_org_id",
+        "key_id",
+        "public_key_b64",
+        "role_enum",
+        "allowed_event_types"
+      ],
+      "title": "IssuerKeyRegisteredData",
+      "type": "object"
+    },
+    "IssuerKeyRevokedData": {
+      "additionalProperties": false,
+      "properties": {
+        "compromise_start_index": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Compromise Start Index"
+        },
+        "coverage_start_date": {
+          "maxLength": 10,
+          "minLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+          "title": "Coverage Start Date",
+          "type": "string"
+        },
+        "decision_time": {
+          "maxLength": 32,
+          "minLength": 20,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\\.[0-9]{1,6})?(?:Z|\\+00:00)$",
+          "title": "Decision Time",
+          "type": "string"
+        },
+        "issuer_id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9._:-]{1,128}$",
+          "title": "Issuer Id",
+          "type": "string"
+        },
+        "reason_code": {
+          "enum": [
+            "KEY_COMPROMISE",
+            "KEY_LOST",
+            "ROUTINE_DECOMMISSION",
+            "ROLE_CHANGE",
+            "POLICY_REVOCATION"
+          ],
+          "title": "Reason Code",
+          "type": "string"
+        },
+        "schema_version": {
+          "const": "1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "submission_class": {
+          "enum": [
+            "NORMAL",
+            "LATE_SUBMISSION",
+            "BACKFILL"
+          ],
+          "title": "Submission Class",
+          "type": "string"
+        },
+        "submission_time": {
+          "maxLength": 32,
+          "minLength": 20,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\\.[0-9]{1,6})?(?:Z|\\+00:00)$",
+          "title": "Submission Time",
+          "type": "string"
+        },
+        "target_key_id": {
+          "maxLength": 64,
+          "minLength": 4,
+          "pattern": "^[A-Za-z0-9._:-]{4,64}$",
+          "title": "Target Key Id",
+          "type": "string"
+        },
+        "target_org_id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9._:-]{1,128}$",
+          "title": "Target Org Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "schema_version",
+        "issuer_id",
+        "decision_time",
+        "submission_time",
+        "submission_class",
+        "coverage_start_date",
+        "target_org_id",
+        "target_key_id",
+        "reason_code"
+      ],
+      "title": "IssuerKeyRevokedData",
+      "type": "object"
+    },
+    "IssuerKeyRotatedData": {
+      "additionalProperties": false,
+      "properties": {
+        "coverage_start_date": {
+          "maxLength": 10,
+          "minLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+          "title": "Coverage Start Date",
+          "type": "string"
+        },
+        "cutover_mode": {
+          "enum": [
+            "IMMEDIATE",
+            "GRACE_PERIOD"
+          ],
+          "title": "Cutover Mode",
+          "type": "string"
+        },
+        "decision_time": {
+          "maxLength": 32,
+          "minLength": 20,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\\.[0-9]{1,6})?(?:Z|\\+00:00)$",
+          "title": "Decision Time",
+          "type": "string"
+        },
+        "issuer_id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9._:-]{1,128}$",
+          "title": "Issuer Id",
+          "type": "string"
+        },
+        "new_key_id": {
+          "maxLength": 64,
+          "minLength": 4,
+          "pattern": "^[A-Za-z0-9._:-]{4,64}$",
+          "title": "New Key Id",
+          "type": "string"
+        },
+        "new_public_key_b64": {
+          "maxLength": 44,
+          "minLength": 44,
+          "pattern": "^[A-Za-z0-9+/]{43}=$",
+          "title": "New Public Key B64",
+          "type": "string"
+        },
+        "old_key_id": {
+          "maxLength": 64,
+          "minLength": 4,
+          "pattern": "^[A-Za-z0-9._:-]{4,64}$",
+          "title": "Old Key Id",
+          "type": "string"
+        },
+        "schema_version": {
+          "const": "1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "submission_class": {
+          "enum": [
+            "NORMAL",
+            "LATE_SUBMISSION",
+            "BACKFILL"
+          ],
+          "title": "Submission Class",
+          "type": "string"
+        },
+        "submission_time": {
+          "maxLength": 32,
+          "minLength": 20,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\\.[0-9]{1,6})?(?:Z|\\+00:00)$",
+          "title": "Submission Time",
+          "type": "string"
+        },
+        "target_org_id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9._:-]{1,128}$",
+          "title": "Target Org Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "schema_version",
+        "issuer_id",
+        "decision_time",
+        "submission_time",
+        "submission_class",
+        "coverage_start_date",
+        "target_org_id",
+        "old_key_id",
+        "new_key_id",
+        "new_public_key_b64",
+        "cutover_mode"
+      ],
+      "title": "IssuerKeyRotatedData",
+      "type": "object"
+    },
+    "LandMutationCertifiedData": {
+      "additionalProperties": false,
+      "properties": {
+        "case_ref": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9._:-]{1,128}$",
+          "title": "Case Ref",
+          "type": "string"
+        },
+        "coverage_start_date": {
+          "maxLength": 10,
+          "minLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+          "title": "Coverage Start Date",
+          "type": "string"
+        },
+        "decision_time": {
+          "maxLength": 32,
+          "minLength": 20,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\\.[0-9]{1,6})?(?:Z|\\+00:00)$",
+          "title": "Decision Time",
+          "type": "string"
+        },
+        "issuer_id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9._:-]{1,128}$",
+          "title": "Issuer Id",
+          "type": "string"
+        },
+        "order_commitment": {
+          "pattern": "^sha256:[0-9a-f]{64}$",
+          "title": "Order Commitment",
+          "type": "string"
+        },
+        "previous_event_id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9._:-]{1,128}$",
+          "title": "Previous Event Id",
+          "type": "string"
+        },
+        "schema_version": {
+          "const": "1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "submission_class": {
+          "enum": [
+            "NORMAL",
+            "LATE_SUBMISSION",
+            "BACKFILL"
+          ],
+          "title": "Submission Class",
+          "type": "string"
+        },
+        "submission_time": {
+          "maxLength": 32,
+          "minLength": 20,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\\.[0-9]{1,6})?(?:Z|\\+00:00)$",
+          "title": "Submission Time",
+          "type": "string"
+        }
+      },
+      "required": [
+        "schema_version",
+        "issuer_id",
+        "decision_time",
+        "submission_time",
+        "submission_class",
+        "coverage_start_date",
+        "case_ref",
+        "previous_event_id",
+        "order_commitment"
+      ],
+      "title": "LandMutationCertifiedData",
+      "type": "object"
+    },
+    "LandMutationCorrectedData": {
+      "additionalProperties": false,
+      "properties": {
+        "case_ref": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9._:-]{1,128}$",
+          "title": "Case Ref",
+          "type": "string"
+        },
+        "coverage_start_date": {
+          "maxLength": 10,
+          "minLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+          "title": "Coverage Start Date",
+          "type": "string"
+        },
+        "decision_time": {
+          "maxLength": 32,
+          "minLength": 20,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\\.[0-9]{1,6})?(?:Z|\\+00:00)$",
+          "title": "Decision Time",
+          "type": "string"
+        },
+        "issuer_id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9._:-]{1,128}$",
+          "title": "Issuer Id",
+          "type": "string"
+        },
+        "order_commitment": {
+          "pattern": "^sha256:[0-9a-f]{64}$",
+          "title": "Order Commitment",
+          "type": "string"
+        },
+        "previous_event_id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9._:-]{1,128}$",
+          "title": "Previous Event Id",
+          "type": "string"
+        },
+        "record_version": {
+          "minimum": 2,
+          "title": "Record Version",
+          "type": "integer"
+        },
+        "schema_version": {
+          "const": "1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "submission_class": {
+          "enum": [
+            "NORMAL",
+            "LATE_SUBMISSION",
+            "BACKFILL"
+          ],
+          "title": "Submission Class",
+          "type": "string"
+        },
+        "submission_time": {
+          "maxLength": 32,
+          "minLength": 20,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\\.[0-9]{1,6})?(?:Z|\\+00:00)$",
+          "title": "Submission Time",
+          "type": "string"
+        }
+      },
+      "required": [
+        "schema_version",
+        "issuer_id",
+        "decision_time",
+        "submission_time",
+        "submission_class",
+        "coverage_start_date",
+        "case_ref",
+        "previous_event_id",
+        "order_commitment",
+        "record_version"
+      ],
+      "title": "LandMutationCorrectedData",
+      "type": "object"
+    },
+    "LandMutationInitiatedData": {
+      "additionalProperties": false,
+      "properties": {
+        "case_ref": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9._:-]{1,128}$",
+          "title": "Case Ref",
+          "type": "string"
+        },
+        "coverage_start_date": {
+          "maxLength": 10,
+          "minLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+          "title": "Coverage Start Date",
+          "type": "string"
+        },
+        "decision_time": {
+          "maxLength": 32,
+          "minLength": 20,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\\.[0-9]{1,6})?(?:Z|\\+00:00)$",
+          "title": "Decision Time",
+          "type": "string"
+        },
+        "issuer_id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9._:-]{1,128}$",
+          "title": "Issuer Id",
+          "type": "string"
+        },
+        "registration_event_id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9._:-]{1,128}$",
+          "title": "Registration Event Id",
+          "type": "string"
+        },
+        "schema_version": {
+          "const": "1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "submission_class": {
+          "enum": [
+            "NORMAL",
+            "LATE_SUBMISSION",
+            "BACKFILL"
+          ],
+          "title": "Submission Class",
+          "type": "string"
+        },
+        "submission_time": {
+          "maxLength": 32,
+          "minLength": 20,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\\.[0-9]{1,6})?(?:Z|\\+00:00)$",
+          "title": "Submission Time",
+          "type": "string"
+        },
+        "tehsil_code": {
+          "maxLength": 32,
+          "minLength": 2,
+          "pattern": "^[A-Z0-9_]{2,32}$",
+          "title": "Tehsil Code",
+          "type": "string"
+        }
+      },
+      "required": [
+        "schema_version",
+        "issuer_id",
+        "decision_time",
+        "submission_time",
+        "submission_class",
+        "coverage_start_date",
+        "case_ref",
+        "registration_event_id",
+        "tehsil_code"
+      ],
+      "title": "LandMutationInitiatedData",
+      "type": "object"
+    },
+    "LandNoticeIssuedData": {
+      "additionalProperties": false,
+      "properties": {
+        "case_ref": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9._:-]{1,128}$",
+          "title": "Case Ref",
+          "type": "string"
+        },
+        "coverage_start_date": {
+          "maxLength": 10,
+          "minLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+          "title": "Coverage Start Date",
+          "type": "string"
+        },
+        "decision_time": {
+          "maxLength": 32,
+          "minLength": 20,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\\.[0-9]{1,6})?(?:Z|\\+00:00)$",
+          "title": "Decision Time",
+          "type": "string"
+        },
+        "issuer_id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9._:-]{1,128}$",
+          "title": "Issuer Id",
+          "type": "string"
+        },
+        "notice_commitment": {
+          "pattern": "^sha256:[0-9a-f]{64}$",
+          "title": "Notice Commitment",
+          "type": "string"
+        },
+        "previous_event_id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9._:-]{1,128}$",
+          "title": "Previous Event Id",
+          "type": "string"
+        },
+        "schema_version": {
+          "const": "1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "submission_class": {
+          "enum": [
+            "NORMAL",
+            "LATE_SUBMISSION",
+            "BACKFILL"
+          ],
+          "title": "Submission Class",
+          "type": "string"
+        },
+        "submission_time": {
+          "maxLength": 32,
+          "minLength": 20,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\\.[0-9]{1,6})?(?:Z|\\+00:00)$",
+          "title": "Submission Time",
+          "type": "string"
+        }
+      },
+      "required": [
+        "schema_version",
+        "issuer_id",
+        "decision_time",
+        "submission_time",
+        "submission_class",
+        "coverage_start_date",
+        "case_ref",
+        "previous_event_id",
+        "notice_commitment"
+      ],
+      "title": "LandNoticeIssuedData",
+      "type": "object"
+    },
+    "LandNoticeServedData": {
+      "additionalProperties": false,
+      "properties": {
+        "case_ref": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9._:-]{1,128}$",
+          "title": "Case Ref",
+          "type": "string"
+        },
+        "coverage_start_date": {
+          "maxLength": 10,
+          "minLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+          "title": "Coverage Start Date",
+          "type": "string"
+        },
+        "decision_time": {
+          "maxLength": 32,
+          "minLength": 20,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\\.[0-9]{1,6})?(?:Z|\\+00:00)$",
+          "title": "Decision Time",
+          "type": "string"
+        },
+        "issuer_id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9._:-]{1,128}$",
+          "title": "Issuer Id",
+          "type": "string"
+        },
+        "previous_event_id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9._:-]{1,128}$",
+          "title": "Previous Event Id",
+          "type": "string"
+        },
+        "schema_version": {
+          "const": "1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "service_proof_commitment": {
+          "pattern": "^sha256:[0-9a-f]{64}$",
+          "title": "Service Proof Commitment",
+          "type": "string"
+        },
+        "submission_class": {
+          "enum": [
+            "NORMAL",
+            "LATE_SUBMISSION",
+            "BACKFILL"
+          ],
+          "title": "Submission Class",
+          "type": "string"
+        },
+        "submission_time": {
+          "maxLength": 32,
+          "minLength": 20,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\\.[0-9]{1,6})?(?:Z|\\+00:00)$",
+          "title": "Submission Time",
+          "type": "string"
+        }
+      },
+      "required": [
+        "schema_version",
+        "issuer_id",
+        "decision_time",
+        "submission_time",
+        "submission_class",
+        "coverage_start_date",
+        "case_ref",
+        "previous_event_id",
+        "service_proof_commitment"
+      ],
+      "title": "LandNoticeServedData",
+      "type": "object"
+    },
+    "LandObjectionRecordedData": {
+      "additionalProperties": false,
+      "properties": {
+        "case_ref": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9._:-]{1,128}$",
+          "title": "Case Ref",
+          "type": "string"
+        },
+        "coverage_start_date": {
+          "maxLength": 10,
+          "minLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+          "title": "Coverage Start Date",
+          "type": "string"
+        },
+        "decision_time": {
+          "maxLength": 32,
+          "minLength": 20,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\\.[0-9]{1,6})?(?:Z|\\+00:00)$",
+          "title": "Decision Time",
+          "type": "string"
+        },
+        "issuer_id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9._:-]{1,128}$",
+          "title": "Issuer Id",
+          "type": "string"
+        },
+        "objection_class": {
+          "enum": [
+            "TITLE_DISPUTE",
+            "BOUNDARY_DISPUTE",
+            "SUCCESSION_CLAIM",
+            "ENCUMBRANCE_CLAIM",
+            "DOCUMENT_DEFECT",
+            "OTHER_PROCEDURAL"
+          ],
+          "title": "Objection Class",
+          "type": "string"
+        },
+        "previous_event_id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9._:-]{1,128}$",
+          "title": "Previous Event Id",
+          "type": "string"
+        },
+        "schema_version": {
+          "const": "1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "submission_class": {
+          "enum": [
+            "NORMAL",
+            "LATE_SUBMISSION",
+            "BACKFILL"
+          ],
+          "title": "Submission Class",
+          "type": "string"
+        },
+        "submission_time": {
+          "maxLength": 32,
+          "minLength": 20,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\\.[0-9]{1,6})?(?:Z|\\+00:00)$",
+          "title": "Submission Time",
+          "type": "string"
+        }
+      },
+      "required": [
+        "schema_version",
+        "issuer_id",
+        "decision_time",
+        "submission_time",
+        "submission_class",
+        "coverage_start_date",
+        "case_ref",
+        "previous_event_id",
+        "objection_class"
+      ],
+      "title": "LandObjectionRecordedData",
+      "type": "object"
+    },
+    "LandRegistrationRecordedData": {
+      "additionalProperties": false,
+      "properties": {
+        "coverage_start_date": {
+          "maxLength": 10,
+          "minLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+          "title": "Coverage Start Date",
+          "type": "string"
+        },
+        "decision_time": {
+          "maxLength": 32,
+          "minLength": 20,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\\.[0-9]{1,6})?(?:Z|\\+00:00)$",
+          "title": "Decision Time",
+          "type": "string"
+        },
+        "deed_commitment": {
+          "pattern": "^sha256:[0-9a-f]{64}$",
+          "title": "Deed Commitment",
+          "type": "string"
+        },
+        "issuer_id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9._:-]{1,128}$",
+          "title": "Issuer Id",
+          "type": "string"
+        },
+        "registration_ref": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9._:-]{1,128}$",
+          "title": "Registration Ref",
+          "type": "string"
+        },
+        "schema_version": {
+          "const": "1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "sro_code": {
+          "maxLength": 32,
+          "minLength": 2,
+          "pattern": "^[A-Z0-9_]{2,32}$",
+          "title": "Sro Code",
+          "type": "string"
+        },
+        "submission_class": {
+          "enum": [
+            "NORMAL",
+            "LATE_SUBMISSION",
+            "BACKFILL"
+          ],
+          "title": "Submission Class",
+          "type": "string"
+        },
+        "submission_time": {
+          "maxLength": 32,
+          "minLength": 20,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\\.[0-9]{1,6})?(?:Z|\\+00:00)$",
+          "title": "Submission Time",
+          "type": "string"
+        }
+      },
+      "required": [
+        "schema_version",
+        "issuer_id",
+        "decision_time",
+        "submission_time",
+        "submission_class",
+        "coverage_start_date",
+        "registration_ref",
+        "deed_commitment",
+        "sro_code"
+      ],
+      "title": "LandRegistrationRecordedData",
+      "type": "object"
+    },
+    "LandRorUpdatedData": {
+      "additionalProperties": false,
+      "properties": {
+        "case_ref": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9._:-]{1,128}$",
+          "title": "Case Ref",
+          "type": "string"
+        },
+        "coverage_start_date": {
+          "maxLength": 10,
+          "minLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+          "title": "Coverage Start Date",
+          "type": "string"
+        },
+        "decision_time": {
+          "maxLength": 32,
+          "minLength": 20,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\\.[0-9]{1,6})?(?:Z|\\+00:00)$",
+          "title": "Decision Time",
+          "type": "string"
+        },
+        "issuer_id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9._:-]{1,128}$",
+          "title": "Issuer Id",
+          "type": "string"
+        },
+        "previous_event_id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9._:-]{1,128}$",
+          "title": "Previous Event Id",
+          "type": "string"
+        },
+        "record_version": {
+          "minimum": 1,
+          "title": "Record Version",
+          "type": "integer"
+        },
+        "ror_commitment": {
+          "pattern": "^sha256:[0-9a-f]{64}$",
+          "title": "Ror Commitment",
+          "type": "string"
+        },
+        "schema_version": {
+          "const": "1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "submission_class": {
+          "enum": [
+            "NORMAL",
+            "LATE_SUBMISSION",
+            "BACKFILL"
+          ],
+          "title": "Submission Class",
+          "type": "string"
+        },
+        "submission_time": {
+          "maxLength": 32,
+          "minLength": 20,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\\.[0-9]{1,6})?(?:Z|\\+00:00)$",
+          "title": "Submission Time",
+          "type": "string"
+        },
+        "uniqueness_tag": {
+          "pattern": "^hmac-sha256:[0-9a-f]{64}$",
+          "title": "Uniqueness Tag",
+          "type": "string"
+        }
+      },
+      "required": [
+        "schema_version",
+        "issuer_id",
+        "decision_time",
+        "submission_time",
+        "submission_class",
+        "coverage_start_date",
+        "case_ref",
+        "previous_event_id",
+        "ror_commitment",
+        "uniqueness_tag",
+        "record_version"
+      ],
+      "title": "LandRorUpdatedData",
+      "type": "object"
+    },
+    "RecordCorrectedData": {
+      "additionalProperties": false,
+      "properties": {
+        "correction_reason_code": {
+          "enum": [
+            "CLERICAL_ERROR",
+            "INCOME_REASSESSMENT",
+            "ADDRESS_UPDATE",
+            "CATEGORY_UPDATE",
+            "COURT_DIRECTION",
+            "AUDIT_FINDING"
+          ],
+          "title": "Correction Reason Code",
+          "type": "string"
+        },
+        "coverage_start_date": {
+          "maxLength": 10,
+          "minLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+          "title": "Coverage Start Date",
+          "type": "string"
+        },
+        "decision_time": {
+          "maxLength": 32,
+          "minLength": 20,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\\.[0-9]{1,6})?(?:Z|\\+00:00)$",
+          "title": "Decision Time",
+          "type": "string"
+        },
+        "issuer_id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9._:-]{1,128}$",
+          "title": "Issuer Id",
+          "type": "string"
+        },
+        "previous_event_id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9._:-]{1,128}$",
+          "title": "Previous Event Id",
+          "type": "string"
+        },
+        "record_commitment": {
+          "pattern": "^sha256:[0-9a-f]{64}$",
+          "title": "Record Commitment",
+          "type": "string"
+        },
+        "record_type": {
+          "enum": [
+            "income_certificate",
+            "domicile_certificate",
+            "caste_certificate"
+          ],
+          "title": "Record Type",
+          "type": "string"
+        },
+        "record_version": {
+          "minimum": 2,
+          "title": "Record Version",
+          "type": "integer"
+        },
+        "schema_version": {
+          "const": "1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "submission_class": {
+          "enum": [
+            "NORMAL",
+            "LATE_SUBMISSION",
+            "BACKFILL"
+          ],
+          "title": "Submission Class",
+          "type": "string"
+        },
+        "submission_time": {
+          "maxLength": 32,
+          "minLength": 20,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\\.[0-9]{1,6})?(?:Z|\\+00:00)$",
+          "title": "Submission Time",
+          "type": "string"
+        }
+      },
+      "required": [
+        "schema_version",
+        "issuer_id",
+        "decision_time",
+        "submission_time",
+        "submission_class",
+        "coverage_start_date",
+        "record_type",
+        "record_commitment",
+        "record_version",
+        "previous_event_id",
+        "correction_reason_code"
+      ],
+      "title": "RecordCorrectedData",
+      "type": "object"
+    },
+    "RecordDisputeRaisedData": {
+      "additionalProperties": false,
+      "properties": {
+        "coverage_start_date": {
+          "maxLength": 10,
+          "minLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+          "title": "Coverage Start Date",
+          "type": "string"
+        },
+        "decision_time": {
+          "maxLength": 32,
+          "minLength": 20,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\\.[0-9]{1,6})?(?:Z|\\+00:00)$",
+          "title": "Decision Time",
+          "type": "string"
+        },
+        "dispute_commitment": {
+          "pattern": "^sha256:[0-9a-f]{64}$",
+          "title": "Dispute Commitment",
+          "type": "string"
+        },
+        "dispute_id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9._:-]{1,128}$",
+          "title": "Dispute Id",
+          "type": "string"
+        },
+        "holder_pubkey_b64": {
+          "maxLength": 44,
+          "minLength": 44,
+          "pattern": "^[A-Za-z0-9+/]{43}=$",
+          "title": "Holder Pubkey B64",
+          "type": "string"
+        },
+        "issuer_id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9._:-]{1,128}$",
+          "title": "Issuer Id",
+          "type": "string"
+        },
+        "reason_code": {
+          "enum": [
+            "FACTUAL_ERROR",
+            "UNAUTHORIZED_ISSUE",
+            "ALTERED_CONTENT",
+            "MISSING_RECORD",
+            "DUPLICATE_ISSUE",
+            "PROCEDURAL_LAPSE"
+          ],
+          "title": "Reason Code",
+          "type": "string"
+        },
+        "schema_version": {
+          "const": "1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "submission_class": {
+          "enum": [
+            "NORMAL",
+            "LATE_SUBMISSION",
+            "BACKFILL"
+          ],
+          "title": "Submission Class",
+          "type": "string"
+        },
+        "submission_time": {
+          "maxLength": 32,
+          "minLength": 20,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\\.[0-9]{1,6})?(?:Z|\\+00:00)$",
+          "title": "Submission Time",
+          "type": "string"
+        },
+        "target_event_id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9._:-]{1,128}$",
+          "title": "Target Event Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "schema_version",
+        "issuer_id",
+        "decision_time",
+        "submission_time",
+        "submission_class",
+        "coverage_start_date",
+        "target_event_id",
+        "dispute_id",
+        "dispute_commitment",
+        "reason_code",
+        "holder_pubkey_b64"
+      ],
+      "title": "RecordDisputeRaisedData",
+      "type": "object"
+    },
+    "RecordDisputeResolvedData": {
+      "additionalProperties": false,
+      "properties": {
+        "coverage_start_date": {
+          "maxLength": 10,
+          "minLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+          "title": "Coverage Start Date",
+          "type": "string"
+        },
+        "decision_time": {
+          "maxLength": 32,
+          "minLength": 20,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\\.[0-9]{1,6})?(?:Z|\\+00:00)$",
+          "title": "Decision Time",
+          "type": "string"
+        },
+        "dispute_id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9._:-]{1,128}$",
+          "title": "Dispute Id",
+          "type": "string"
+        },
+        "issuer_id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9._:-]{1,128}$",
+          "title": "Issuer Id",
+          "type": "string"
+        },
+        "linked_corrective_event_id": {
+          "anyOf": [
+            {
+              "maxLength": 128,
+              "minLength": 1,
+              "pattern": "^[A-Za-z0-9._:-]{1,128}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Linked Corrective Event Id"
+        },
+        "outcome_code": {
+          "enum": [
+            "UPHELD_CORRECTED",
+            "UPHELD_REVOKED",
+            "REJECTED_VALID",
+            "WITHDRAWN",
+            "REFERRED"
+          ],
+          "title": "Outcome Code",
+          "type": "string"
+        },
+        "previous_event_id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9._:-]{1,128}$",
+          "title": "Previous Event Id",
+          "type": "string"
+        },
+        "schema_version": {
+          "const": "1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "submission_class": {
+          "enum": [
+            "NORMAL",
+            "LATE_SUBMISSION",
+            "BACKFILL"
+          ],
+          "title": "Submission Class",
+          "type": "string"
+        },
+        "submission_time": {
+          "maxLength": 32,
+          "minLength": 20,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\\.[0-9]{1,6})?(?:Z|\\+00:00)$",
+          "title": "Submission Time",
+          "type": "string"
+        }
+      },
+      "required": [
+        "schema_version",
+        "issuer_id",
+        "decision_time",
+        "submission_time",
+        "submission_class",
+        "coverage_start_date",
+        "dispute_id",
+        "previous_event_id",
+        "outcome_code"
+      ],
+      "title": "RecordDisputeResolvedData",
+      "type": "object"
+    },
+    "RecordIssuedData": {
+      "additionalProperties": false,
+      "properties": {
+        "coverage_start_date": {
+          "maxLength": 10,
+          "minLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+          "title": "Coverage Start Date",
+          "type": "string"
+        },
+        "decision_time": {
+          "maxLength": 32,
+          "minLength": 20,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\\.[0-9]{1,6})?(?:Z|\\+00:00)$",
+          "title": "Decision Time",
+          "type": "string"
+        },
+        "issuer_id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9._:-]{1,128}$",
+          "title": "Issuer Id",
+          "type": "string"
+        },
+        "previous_event_id": {
+          "default": null,
+          "title": "Previous Event Id",
+          "type": "null"
+        },
+        "record_commitment": {
+          "pattern": "^sha256:[0-9a-f]{64}$",
+          "title": "Record Commitment",
+          "type": "string"
+        },
+        "record_type": {
+          "enum": [
+            "income_certificate",
+            "domicile_certificate",
+            "caste_certificate"
+          ],
+          "title": "Record Type",
+          "type": "string"
+        },
+        "record_version": {
+          "const": 1,
+          "title": "Record Version",
+          "type": "integer"
+        },
+        "schema_version": {
+          "const": "1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "submission_class": {
+          "enum": [
+            "NORMAL",
+            "LATE_SUBMISSION",
+            "BACKFILL"
+          ],
+          "title": "Submission Class",
+          "type": "string"
+        },
+        "submission_time": {
+          "maxLength": 32,
+          "minLength": 20,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\\.[0-9]{1,6})?(?:Z|\\+00:00)$",
+          "title": "Submission Time",
+          "type": "string"
+        },
+        "uniqueness_tag": {
+          "anyOf": [
+            {
+              "pattern": "^hmac-sha256:[0-9a-f]{64}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Uniqueness Tag"
+        }
+      },
+      "required": [
+        "schema_version",
+        "issuer_id",
+        "decision_time",
+        "submission_time",
+        "submission_class",
+        "coverage_start_date",
+        "record_type",
+        "record_commitment",
+        "record_version"
+      ],
+      "title": "RecordIssuedData",
+      "type": "object"
+    },
+    "RecordReinstatedData": {
+      "additionalProperties": false,
+      "properties": {
+        "coverage_start_date": {
+          "maxLength": 10,
+          "minLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+          "title": "Coverage Start Date",
+          "type": "string"
+        },
+        "decision_time": {
+          "maxLength": 32,
+          "minLength": 20,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\\.[0-9]{1,6})?(?:Z|\\+00:00)$",
+          "title": "Decision Time",
+          "type": "string"
+        },
+        "issuer_id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9._:-]{1,128}$",
+          "title": "Issuer Id",
+          "type": "string"
+        },
+        "order_ref_hash": {
+          "pattern": "^sha256:[0-9a-f]{64}$",
+          "title": "Order Ref Hash",
+          "type": "string"
+        },
+        "previous_event_id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9._:-]{1,128}$",
+          "title": "Previous Event Id",
+          "type": "string"
+        },
+        "record_type": {
+          "enum": [
+            "income_certificate",
+            "domicile_certificate",
+            "caste_certificate"
+          ],
+          "title": "Record Type",
+          "type": "string"
+        },
+        "reinstatement_reason_code": {
+          "enum": [
+            "APPEAL_ALLOWED",
+            "COURT_ORDER",
+            "ERROR_REVERSED",
+            "REVIEW_UPHELD"
+          ],
+          "title": "Reinstatement Reason Code",
+          "type": "string"
+        },
+        "schema_version": {
+          "const": "1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "submission_class": {
+          "enum": [
+            "NORMAL",
+            "LATE_SUBMISSION",
+            "BACKFILL"
+          ],
+          "title": "Submission Class",
+          "type": "string"
+        },
+        "submission_time": {
+          "maxLength": 32,
+          "minLength": 20,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\\.[0-9]{1,6})?(?:Z|\\+00:00)$",
+          "title": "Submission Time",
+          "type": "string"
+        }
+      },
+      "required": [
+        "schema_version",
+        "issuer_id",
+        "decision_time",
+        "submission_time",
+        "submission_class",
+        "coverage_start_date",
+        "record_type",
+        "previous_event_id",
+        "reinstatement_reason_code",
+        "order_ref_hash"
+      ],
+      "title": "RecordReinstatedData",
+      "type": "object"
+    },
+    "RecordRevokedData": {
+      "additionalProperties": false,
+      "properties": {
+        "coverage_start_date": {
+          "maxLength": 10,
+          "minLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+          "title": "Coverage Start Date",
+          "type": "string"
+        },
+        "decision_time": {
+          "maxLength": 32,
+          "minLength": 20,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\\.[0-9]{1,6})?(?:Z|\\+00:00)$",
+          "title": "Decision Time",
+          "type": "string"
+        },
+        "effective_date": {
+          "maxLength": 10,
+          "minLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+          "title": "Effective Date",
+          "type": "string"
+        },
+        "issuer_id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9._:-]{1,128}$",
+          "title": "Issuer Id",
+          "type": "string"
+        },
+        "previous_event_id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9._:-]{1,128}$",
+          "title": "Previous Event Id",
+          "type": "string"
+        },
+        "record_type": {
+          "enum": [
+            "income_certificate",
+            "domicile_certificate",
+            "caste_certificate"
+          ],
+          "title": "Record Type",
+          "type": "string"
+        },
+        "revocation_reason_code": {
+          "enum": [
+            "FRAUD_FOUND",
+            "ELIGIBILITY_FAILED",
+            "ISSUED_IN_ERROR",
+            "DUPLICATE_RECORD",
+            "COURT_ORDER",
+            "KEY_COMPROMISE"
+          ],
+          "title": "Revocation Reason Code",
+          "type": "string"
+        },
+        "schema_version": {
+          "const": "1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "submission_class": {
+          "enum": [
+            "NORMAL",
+            "LATE_SUBMISSION",
+            "BACKFILL"
+          ],
+          "title": "Submission Class",
+          "type": "string"
+        },
+        "submission_time": {
+          "maxLength": 32,
+          "minLength": 20,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\\.[0-9]{1,6})?(?:Z|\\+00:00)$",
+          "title": "Submission Time",
+          "type": "string"
+        }
+      },
+      "required": [
+        "schema_version",
+        "issuer_id",
+        "decision_time",
+        "submission_time",
+        "submission_class",
+        "coverage_start_date",
+        "record_type",
+        "previous_event_id",
+        "revocation_reason_code",
+        "effective_date"
+      ],
+      "title": "RecordRevokedData",
+      "type": "object"
+    },
+    "RtiAppealDecidedData": {
+      "additionalProperties": false,
+      "properties": {
+        "case_ref": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9._:-]{1,128}$",
+          "title": "Case Ref",
+          "type": "string"
+        },
+        "coverage_start_date": {
+          "maxLength": 10,
+          "minLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+          "title": "Coverage Start Date",
+          "type": "string"
+        },
+        "decision_commitment": {
+          "pattern": "^sha256:[0-9a-f]{64}$",
+          "title": "Decision Commitment",
+          "type": "string"
+        },
+        "decision_time": {
+          "maxLength": 32,
+          "minLength": 20,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\\.[0-9]{1,6})?(?:Z|\\+00:00)$",
+          "title": "Decision Time",
+          "type": "string"
+        },
+        "issuer_id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9._:-]{1,128}$",
+          "title": "Issuer Id",
+          "type": "string"
+        },
+        "outcome_code": {
+          "enum": [
+            "ALLOWED",
+            "PARTIALLY_ALLOWED",
+            "DISMISSED",
+            "REMANDED",
+            "WITHDRAWN"
+          ],
+          "title": "Outcome Code",
+          "type": "string"
+        },
+        "previous_event_id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9._:-]{1,128}$",
+          "title": "Previous Event Id",
+          "type": "string"
+        },
+        "schema_version": {
+          "const": "1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "submission_class": {
+          "enum": [
+            "NORMAL",
+            "LATE_SUBMISSION",
+            "BACKFILL"
+          ],
+          "title": "Submission Class",
+          "type": "string"
+        },
+        "submission_time": {
+          "maxLength": 32,
+          "minLength": 20,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\\.[0-9]{1,6})?(?:Z|\\+00:00)$",
+          "title": "Submission Time",
+          "type": "string"
+        }
+      },
+      "required": [
+        "schema_version",
+        "issuer_id",
+        "decision_time",
+        "submission_time",
+        "submission_class",
+        "coverage_start_date",
+        "case_ref",
+        "previous_event_id",
+        "decision_commitment",
+        "outcome_code"
+      ],
+      "title": "RtiAppealDecidedData",
+      "type": "object"
+    },
+    "RtiAppealReceivedData": {
+      "additionalProperties": false,
+      "properties": {
+        "appeal_basis_code": {
+          "enum": [
+            "RESPONSE",
+            "OVERDUE_30D"
+          ],
+          "title": "Appeal Basis Code",
+          "type": "string"
+        },
+        "appeal_ref": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9._:-]{1,128}$",
+          "title": "Appeal Ref",
+          "type": "string"
+        },
+        "case_ref": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9._:-]{1,128}$",
+          "title": "Case Ref",
+          "type": "string"
+        },
+        "coverage_start_date": {
+          "maxLength": 10,
+          "minLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+          "title": "Coverage Start Date",
+          "type": "string"
+        },
+        "decision_time": {
+          "maxLength": 32,
+          "minLength": 20,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\\.[0-9]{1,6})?(?:Z|\\+00:00)$",
+          "title": "Decision Time",
+          "type": "string"
+        },
+        "issuer_id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9._:-]{1,128}$",
+          "title": "Issuer Id",
+          "type": "string"
+        },
+        "previous_event_id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9._:-]{1,128}$",
+          "title": "Previous Event Id",
+          "type": "string"
+        },
+        "schema_version": {
+          "const": "1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "submission_class": {
+          "enum": [
+            "NORMAL",
+            "LATE_SUBMISSION",
+            "BACKFILL"
+          ],
+          "title": "Submission Class",
+          "type": "string"
+        },
+        "submission_time": {
+          "maxLength": 32,
+          "minLength": 20,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\\.[0-9]{1,6})?(?:Z|\\+00:00)$",
+          "title": "Submission Time",
+          "type": "string"
+        }
+      },
+      "required": [
+        "schema_version",
+        "issuer_id",
+        "decision_time",
+        "submission_time",
+        "submission_class",
+        "coverage_start_date",
+        "case_ref",
+        "previous_event_id",
+        "appeal_ref",
+        "appeal_basis_code"
+      ],
+      "title": "RtiAppealReceivedData",
+      "type": "object"
+    },
+    "RtiApplicationAssignedData": {
+      "additionalProperties": false,
+      "properties": {
+        "case_ref": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9._:-]{1,128}$",
+          "title": "Case Ref",
+          "type": "string"
+        },
+        "coverage_start_date": {
+          "maxLength": 10,
+          "minLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+          "title": "Coverage Start Date",
+          "type": "string"
+        },
+        "cpio_office_code": {
+          "maxLength": 32,
+          "minLength": 2,
+          "pattern": "^[A-Z0-9_]{2,32}$",
+          "title": "Cpio Office Code",
+          "type": "string"
+        },
+        "decision_time": {
+          "maxLength": 32,
+          "minLength": 20,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\\.[0-9]{1,6})?(?:Z|\\+00:00)$",
+          "title": "Decision Time",
+          "type": "string"
+        },
+        "issuer_id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9._:-]{1,128}$",
+          "title": "Issuer Id",
+          "type": "string"
+        },
+        "previous_event_id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9._:-]{1,128}$",
+          "title": "Previous Event Id",
+          "type": "string"
+        },
+        "schema_version": {
+          "const": "1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "submission_class": {
+          "enum": [
+            "NORMAL",
+            "LATE_SUBMISSION",
+            "BACKFILL"
+          ],
+          "title": "Submission Class",
+          "type": "string"
+        },
+        "submission_time": {
+          "maxLength": 32,
+          "minLength": 20,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\\.[0-9]{1,6})?(?:Z|\\+00:00)$",
+          "title": "Submission Time",
+          "type": "string"
+        }
+      },
+      "required": [
+        "schema_version",
+        "issuer_id",
+        "decision_time",
+        "submission_time",
+        "submission_class",
+        "coverage_start_date",
+        "case_ref",
+        "previous_event_id",
+        "cpio_office_code"
+      ],
+      "title": "RtiApplicationAssignedData",
+      "type": "object"
+    },
+    "RtiApplicationReceivedData": {
+      "additionalProperties": false,
+      "properties": {
+        "case_commitment": {
+          "pattern": "^sha256:[0-9a-f]{64}$",
+          "title": "Case Commitment",
+          "type": "string"
+        },
+        "case_ref": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9._:-]{1,128}$",
+          "title": "Case Ref",
+          "type": "string"
+        },
+        "coverage_start_date": {
+          "maxLength": 10,
+          "minLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+          "title": "Coverage Start Date",
+          "type": "string"
+        },
+        "decision_time": {
+          "maxLength": 32,
+          "minLength": 20,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\\.[0-9]{1,6})?(?:Z|\\+00:00)$",
+          "title": "Decision Time",
+          "type": "string"
+        },
+        "issuer_id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9._:-]{1,128}$",
+          "title": "Issuer Id",
+          "type": "string"
+        },
+        "office_code": {
+          "maxLength": 32,
+          "minLength": 2,
+          "pattern": "^[A-Z0-9_]{2,32}$",
+          "title": "Office Code",
+          "type": "string"
+        },
+        "schema_version": {
+          "const": "1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "submission_class": {
+          "enum": [
+            "NORMAL",
+            "LATE_SUBMISSION",
+            "BACKFILL"
+          ],
+          "title": "Submission Class",
+          "type": "string"
+        },
+        "submission_time": {
+          "maxLength": 32,
+          "minLength": 20,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\\.[0-9]{1,6})?(?:Z|\\+00:00)$",
+          "title": "Submission Time",
+          "type": "string"
+        }
+      },
+      "required": [
+        "schema_version",
+        "issuer_id",
+        "decision_time",
+        "submission_time",
+        "submission_class",
+        "coverage_start_date",
+        "case_ref",
+        "case_commitment",
+        "office_code"
+      ],
+      "title": "RtiApplicationReceivedData",
+      "type": "object"
+    },
+    "RtiApplicationTransferredData": {
+      "additionalProperties": false,
+      "properties": {
+        "case_ref": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9._:-]{1,128}$",
+          "title": "Case Ref",
+          "type": "string"
+        },
+        "coverage_start_date": {
+          "maxLength": 10,
+          "minLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+          "title": "Coverage Start Date",
+          "type": "string"
+        },
+        "decision_time": {
+          "maxLength": 32,
+          "minLength": 20,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\\.[0-9]{1,6})?(?:Z|\\+00:00)$",
+          "title": "Decision Time",
+          "type": "string"
+        },
+        "issuer_id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9._:-]{1,128}$",
+          "title": "Issuer Id",
+          "type": "string"
+        },
+        "previous_event_id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9._:-]{1,128}$",
+          "title": "Previous Event Id",
+          "type": "string"
+        },
+        "schema_version": {
+          "const": "1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "submission_class": {
+          "enum": [
+            "NORMAL",
+            "LATE_SUBMISSION",
+            "BACKFILL"
+          ],
+          "title": "Submission Class",
+          "type": "string"
+        },
+        "submission_time": {
+          "maxLength": 32,
+          "minLength": 20,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\\.[0-9]{1,6})?(?:Z|\\+00:00)$",
+          "title": "Submission Time",
+          "type": "string"
+        },
+        "target_authority_code": {
+          "maxLength": 32,
+          "minLength": 2,
+          "pattern": "^[A-Z0-9_]{2,32}$",
+          "title": "Target Authority Code",
+          "type": "string"
+        },
+        "transfer_ref": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9._:-]{1,128}$",
+          "title": "Transfer Ref",
+          "type": "string"
+        }
+      },
+      "required": [
+        "schema_version",
+        "issuer_id",
+        "decision_time",
+        "submission_time",
+        "submission_class",
+        "coverage_start_date",
+        "case_ref",
+        "previous_event_id",
+        "target_authority_code",
+        "transfer_ref"
+      ],
+      "title": "RtiApplicationTransferredData",
+      "type": "object"
+    },
+    "RtiResponseIssuedData": {
+      "additionalProperties": false,
+      "properties": {
+        "case_ref": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9._:-]{1,128}$",
+          "title": "Case Ref",
+          "type": "string"
+        },
+        "coverage_start_date": {
+          "maxLength": 10,
+          "minLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+          "title": "Coverage Start Date",
+          "type": "string"
+        },
+        "decision_time": {
+          "maxLength": 32,
+          "minLength": 20,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\\.[0-9]{1,6})?(?:Z|\\+00:00)$",
+          "title": "Decision Time",
+          "type": "string"
+        },
+        "issuer_id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9._:-]{1,128}$",
+          "title": "Issuer Id",
+          "type": "string"
+        },
+        "previous_event_id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9._:-]{1,128}$",
+          "title": "Previous Event Id",
+          "type": "string"
+        },
+        "response_commitment": {
+          "pattern": "^sha256:[0-9a-f]{64}$",
+          "title": "Response Commitment",
+          "type": "string"
+        },
+        "response_version": {
+          "const": 1,
+          "title": "Response Version",
+          "type": "integer"
+        },
+        "schema_version": {
+          "const": "1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "submission_class": {
+          "enum": [
+            "NORMAL",
+            "LATE_SUBMISSION",
+            "BACKFILL"
+          ],
+          "title": "Submission Class",
+          "type": "string"
+        },
+        "submission_time": {
+          "maxLength": 32,
+          "minLength": 20,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\\.[0-9]{1,6})?(?:Z|\\+00:00)$",
+          "title": "Submission Time",
+          "type": "string"
+        }
+      },
+      "required": [
+        "schema_version",
+        "issuer_id",
+        "decision_time",
+        "submission_time",
+        "submission_class",
+        "coverage_start_date",
+        "case_ref",
+        "previous_event_id",
+        "response_commitment",
+        "response_version"
+      ],
+      "title": "RtiResponseIssuedData",
+      "type": "object"
+    },
+    "RtiResponseSupplementedData": {
+      "additionalProperties": false,
+      "properties": {
+        "case_ref": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9._:-]{1,128}$",
+          "title": "Case Ref",
+          "type": "string"
+        },
+        "coverage_start_date": {
+          "maxLength": 10,
+          "minLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+          "title": "Coverage Start Date",
+          "type": "string"
+        },
+        "decision_time": {
+          "maxLength": 32,
+          "minLength": 20,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\\.[0-9]{1,6})?(?:Z|\\+00:00)$",
+          "title": "Decision Time",
+          "type": "string"
+        },
+        "issuer_id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9._:-]{1,128}$",
+          "title": "Issuer Id",
+          "type": "string"
+        },
+        "previous_event_id": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9._:-]{1,128}$",
+          "title": "Previous Event Id",
+          "type": "string"
+        },
+        "response_commitment": {
+          "pattern": "^sha256:[0-9a-f]{64}$",
+          "title": "Response Commitment",
+          "type": "string"
+        },
+        "response_version": {
+          "minimum": 2,
+          "title": "Response Version",
+          "type": "integer"
+        },
+        "schema_version": {
+          "const": "1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "submission_class": {
+          "enum": [
+            "NORMAL",
+            "LATE_SUBMISSION",
+            "BACKFILL"
+          ],
+          "title": "Submission Class",
+          "type": "string"
+        },
+        "submission_time": {
+          "maxLength": 32,
+          "minLength": 20,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\\.[0-9]{1,6})?(?:Z|\\+00:00)$",
+          "title": "Submission Time",
+          "type": "string"
+        }
+      },
+      "required": [
+        "schema_version",
+        "issuer_id",
+        "decision_time",
+        "submission_time",
+        "submission_class",
+        "coverage_start_date",
+        "case_ref",
+        "previous_event_id",
+        "response_commitment",
+        "response_version"
+      ],
+      "title": "RtiResponseSupplementedData",
+      "type": "object"
+    },
+    "SignatureEntry": {
+      "additionalProperties": false,
+      "description": "Single detached Ed25519 signature over canonical CloudEvents envelope.",
+      "properties": {
+        "alg": {
+          "const": "Ed25519",
+          "title": "Alg",
+          "type": "string"
+        },
+        "key_id": {
+          "maxLength": 64,
+          "minLength": 4,
+          "pattern": "^[A-Za-z0-9._:-]{4,64}$",
+          "title": "Key Id",
+          "type": "string"
+        },
+        "role": {
+          "enum": [
+            "preparer",
+            "approver",
+            "service",
+            "officer",
+            "key_admin",
+            "security_auth",
+            "onboarding_auth",
+            "old_admin",
+            "new_key_pop",
+            "reviewer",
+            "holder"
+          ],
+          "title": "Role",
+          "type": "string"
+        },
+        "value": {
+          "maxLength": 88,
+          "minLength": 88,
+          "pattern": "^[A-Za-z0-9+/]{86}==$",
+          "title": "Value",
+          "type": "string"
+        }
+      },
+      "required": [
+        "role",
+        "key_id",
+        "alg",
+        "value"
+      ],
+      "title": "SignatureEntry",
+      "type": "object"
+    }
+  },
+  "$id": "https://bharat-trust-log.example/schemas/cloudevent-envelope.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "gov.issuer.key.registered"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "data": {
+            "$ref": "#/$defs/IssuerKeyRegisteredData"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "gov.issuer.key.revoked"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "data": {
+            "$ref": "#/$defs/IssuerKeyRevokedData"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "gov.issuer.key.rotated"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "data": {
+            "$ref": "#/$defs/IssuerKeyRotatedData"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "gov.land.mutation.certified"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "data": {
+            "$ref": "#/$defs/LandMutationCertifiedData"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "gov.land.mutation.corrected"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "data": {
+            "$ref": "#/$defs/LandMutationCorrectedData"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "gov.land.mutation.initiated"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "data": {
+            "$ref": "#/$defs/LandMutationInitiatedData"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "gov.land.notice.issued"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "data": {
+            "$ref": "#/$defs/LandNoticeIssuedData"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "gov.land.notice.served"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "data": {
+            "$ref": "#/$defs/LandNoticeServedData"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "gov.land.objection.recorded"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "data": {
+            "$ref": "#/$defs/LandObjectionRecordedData"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "gov.land.registration.recorded"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "data": {
+            "$ref": "#/$defs/LandRegistrationRecordedData"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "gov.land.ror.updated"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "data": {
+            "$ref": "#/$defs/LandRorUpdatedData"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "gov.record.corrected"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "data": {
+            "$ref": "#/$defs/RecordCorrectedData"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "gov.record.dispute.raised"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "data": {
+            "$ref": "#/$defs/RecordDisputeRaisedData"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "gov.record.dispute.resolved"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "data": {
+            "$ref": "#/$defs/RecordDisputeResolvedData"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "gov.record.issued"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "data": {
+            "$ref": "#/$defs/RecordIssuedData"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "gov.record.reinstated"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "data": {
+            "$ref": "#/$defs/RecordReinstatedData"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "gov.record.revoked"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "data": {
+            "$ref": "#/$defs/RecordRevokedData"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "gov.rti.appeal.decided"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "data": {
+            "$ref": "#/$defs/RtiAppealDecidedData"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "gov.rti.appeal.received"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "data": {
+            "$ref": "#/$defs/RtiAppealReceivedData"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "gov.rti.application.assigned"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "data": {
+            "$ref": "#/$defs/RtiApplicationAssignedData"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "gov.rti.application.received"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "data": {
+            "$ref": "#/$defs/RtiApplicationReceivedData"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "gov.rti.application.transferred"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "data": {
+            "$ref": "#/$defs/RtiApplicationTransferredData"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "gov.rti.response.issued"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "data": {
+            "$ref": "#/$defs/RtiResponseIssuedData"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "type": {
+            "const": "gov.rti.response.supplemented"
+          }
+        },
+        "required": [
+          "type"
+        ]
+      },
+      "then": {
+        "properties": {
+          "data": {
+            "$ref": "#/$defs/RtiResponseSupplementedData"
+          }
+        }
+      }
+    }
+  ],
+  "description": "Canonical BTL CloudEvents 1.0 envelope with strict type-to-data binding.",
+  "properties": {
+    "data": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/RecordIssuedData"
+        },
+        {
+          "$ref": "#/$defs/RecordCorrectedData"
+        },
+        {
+          "$ref": "#/$defs/RecordRevokedData"
+        },
+        {
+          "$ref": "#/$defs/RecordReinstatedData"
+        },
+        {
+          "$ref": "#/$defs/LandRegistrationRecordedData"
+        },
+        {
+          "$ref": "#/$defs/LandMutationInitiatedData"
+        },
+        {
+          "$ref": "#/$defs/LandNoticeIssuedData"
+        },
+        {
+          "$ref": "#/$defs/LandNoticeServedData"
+        },
+        {
+          "$ref": "#/$defs/LandObjectionRecordedData"
+        },
+        {
+          "$ref": "#/$defs/LandMutationCertifiedData"
+        },
+        {
+          "$ref": "#/$defs/LandRorUpdatedData"
+        },
+        {
+          "$ref": "#/$defs/LandMutationCorrectedData"
+        },
+        {
+          "$ref": "#/$defs/RtiApplicationReceivedData"
+        },
+        {
+          "$ref": "#/$defs/RtiApplicationAssignedData"
+        },
+        {
+          "$ref": "#/$defs/RtiApplicationTransferredData"
+        },
+        {
+          "$ref": "#/$defs/RtiResponseIssuedData"
+        },
+        {
+          "$ref": "#/$defs/RtiResponseSupplementedData"
+        },
+        {
+          "$ref": "#/$defs/RtiAppealReceivedData"
+        },
+        {
+          "$ref": "#/$defs/RtiAppealDecidedData"
+        },
+        {
+          "$ref": "#/$defs/IssuerKeyRegisteredData"
+        },
+        {
+          "$ref": "#/$defs/IssuerKeyRotatedData"
+        },
+        {
+          "$ref": "#/$defs/IssuerKeyRevokedData"
+        },
+        {
+          "$ref": "#/$defs/RecordDisputeRaisedData"
+        },
+        {
+          "$ref": "#/$defs/RecordDisputeResolvedData"
+        }
+      ],
+      "title": "Data"
+    },
+    "datacontenttype": {
+      "const": "application/json",
+      "title": "Datacontenttype",
+      "type": "string"
+    },
+    "id": {
+      "maxLength": 128,
+      "minLength": 1,
+      "pattern": "^[A-Za-z0-9._:-]{1,128}$",
+      "title": "Id",
+      "type": "string"
+    },
+    "signatures": {
+      "items": {
+        "$ref": "#/$defs/SignatureEntry"
+      },
+      "maxItems": 2,
+      "minItems": 1,
+      "title": "Signatures",
+      "type": "array"
+    },
+    "source": {
+      "maxLength": 128,
+      "minLength": 1,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$",
+      "title": "Source",
+      "type": "string"
+    },
+    "specversion": {
+      "const": "1.0",
+      "title": "Specversion",
+      "type": "string"
+    },
+    "subject": {
+      "maxLength": 128,
+      "minLength": 1,
+      "pattern": "^[A-Za-z0-9._:-]{1,128}$",
+      "title": "Subject",
+      "type": "string"
+    },
+    "time": {
+      "maxLength": 32,
+      "minLength": 20,
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\\.[0-9]{1,6})?(?:Z|\\+00:00)$",
+      "title": "Time",
+      "type": "string"
+    },
+    "type": {
+      "enum": [
+        "gov.record.issued",
+        "gov.record.corrected",
+        "gov.record.revoked",
+        "gov.record.reinstated",
+        "gov.land.registration.recorded",
+        "gov.land.mutation.initiated",
+        "gov.land.notice.issued",
+        "gov.land.notice.served",
+        "gov.land.objection.recorded",
+        "gov.land.mutation.certified",
+        "gov.land.ror.updated",
+        "gov.land.mutation.corrected",
+        "gov.rti.application.received",
+        "gov.rti.application.assigned",
+        "gov.rti.application.transferred",
+        "gov.rti.response.issued",
+        "gov.rti.response.supplemented",
+        "gov.rti.appeal.received",
+        "gov.rti.appeal.decided",
+        "gov.issuer.key.registered",
+        "gov.issuer.key.rotated",
+        "gov.issuer.key.revoked",
+        "gov.record.dispute.raised",
+        "gov.record.dispute.resolved"
+      ],
+      "title": "Type",
+      "type": "string"
+    }
+  },
+  "required": [
+    "specversion",
+    "id",
+    "source",
+    "type",
+    "subject",
+    "time",
+    "datacontenttype",
+    "data",
+    "signatures"
+  ],
+  "title": "CloudEventEnvelope",
+  "type": "object"
+}

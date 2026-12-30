@@ -1,0 +1,98 @@
+{
+  "$id": "https://bharat-trust-log.example/schemas/gov.record.revoked.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "coverage_start_date": {
+      "maxLength": 10,
+      "minLength": 10,
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+      "title": "Coverage Start Date",
+      "type": "string"
+    },
+    "decision_time": {
+      "maxLength": 32,
+      "minLength": 20,
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\\.[0-9]{1,6})?(?:Z|\\+00:00)$",
+      "title": "Decision Time",
+      "type": "string"
+    },
+    "effective_date": {
+      "maxLength": 10,
+      "minLength": 10,
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+      "title": "Effective Date",
+      "type": "string"
+    },
+    "issuer_id": {
+      "maxLength": 128,
+      "minLength": 1,
+      "pattern": "^[A-Za-z0-9._:-]{1,128}$",
+      "title": "Issuer Id",
+      "type": "string"
+    },
+    "previous_event_id": {
+      "maxLength": 128,
+      "minLength": 1,
+      "pattern": "^[A-Za-z0-9._:-]{1,128}$",
+      "title": "Previous Event Id",
+      "type": "string"
+    },
+    "record_type": {
+      "enum": [
+        "income_certificate",
+        "domicile_certificate",
+        "caste_certificate"
+      ],
+      "title": "Record Type",
+      "type": "string"
+    },
+    "revocation_reason_code": {
+      "enum": [
+        "FRAUD_FOUND",
+        "ELIGIBILITY_FAILED",
+        "ISSUED_IN_ERROR",
+        "DUPLICATE_RECORD",
+        "COURT_ORDER",
+        "KEY_COMPROMISE"
+      ],
+      "title": "Revocation Reason Code",
+      "type": "string"
+    },
+    "schema_version": {
+      "const": "1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "submission_class": {
+      "enum": [
+        "NORMAL",
+        "LATE_SUBMISSION",
+        "BACKFILL"
+      ],
+      "title": "Submission Class",
+      "type": "string"
+    },
+    "submission_time": {
+      "maxLength": 32,
+      "minLength": 20,
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\\.[0-9]{1,6})?(?:Z|\\+00:00)$",
+      "title": "Submission Time",
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema_version",
+    "issuer_id",
+    "decision_time",
+    "submission_time",
+    "submission_class",
+    "coverage_start_date",
+    "record_type",
+    "previous_event_id",
+    "revocation_reason_code",
+    "effective_date"
+  ],
+  "title": "RecordRevokedData",
+  "type": "object"
+}

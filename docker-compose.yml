@@ -1,0 +1,182 @@
+# Bharat Trust Log (BTL) — Isolated Trust-Zone Compose Skeleton (ADR-13)
+# Single-host simulated independence only (A02). Synthetic demo only (NF02).
+# Runtime commands activate in Stages E2 (btl-core) and E3 (depts, witnesses, monitors).
+
+name: bharat-trust-log
+
+services:
+  # TB-1: Issuing Departments (separate SQLite WAL DB per department)
+  tb1-rev:
+    image: python:3.12-slim
+    profiles: ["e3-runtime"]
+    command: ["python", "-c", "print('Stage E3 placeholder: Mock MH Revenue Dept (tb1-rev)')"]
+    environment:
+      BTL_ZONE: TB-1
+      BTL_SERVICE: tb1-rev
+      BTL_DB_PATH: /data/tb1-rev.db
+    ports:
+      - "127.0.0.1:8011:8011"
+    volumes:
+      - vol_tb1_rev:/data
+      - ./keys/private/tb1-rev:/run/secrets/keys:ro
+    networks:
+      - net_tb1_tb2
+      - net_tb1_rm
+
+  tb1-rti:
+    image: python:3.12-slim
+    profiles: ["e3-runtime"]
+    command: ["python", "-c", "print('Stage E3 placeholder: Mock RTI MH v2.0 Dept (tb1-rti)')"]
+    environment:
+      BTL_ZONE: TB-1
+      BTL_SERVICE: tb1-rti
+      BTL_DB_PATH: /data/tb1-rti.db
+    ports:
+      - "127.0.0.1:8012:8012"
+    volumes:
+      - vol_tb1_rti:/data
+      - ./keys/private/tb1-rti:/run/secrets/keys:ro
+    networks:
+      - net_tb1_tb2
+      - net_tb1_rm
+
+  tb1-land:
+    image: python:3.12-slim
+    profiles: ["e3-runtime"]
+    command: ["python", "-c", "print('Stage E3 placeholder: Mock Land Authority e-Ferfar (tb1-land)')"]
+    environment:
+      BTL_ZONE: TB-1
+      BTL_SERVICE: tb1-land
+      BTL_DB_PATH: /data/tb1-land.db
+    ports:
+      - "127.0.0.1:8013:8013"
+    volumes:
+      - vol_tb1_land:/data
+      - ./keys/private/tb1-land:/run/secrets/keys:ro
+    networks:
+      - net_tb1_tb2
+      - net_tb1_rm
+
+  # TB-2: BTL Core Log Operator (Modular Monolith)
+  tb2-btl:
+    image: python:3.12-slim
+    profiles: ["e2-runtime"]
+    command: ["python", "-c", "print('Stage E2 placeholder: BTL Core FastAPI Monolith (tb2-btl)')"]
+    environment:
+      BTL_ZONE: TB-2
+      BTL_SERVICE: tb2-btl
+      BTL_DB_PATH: /data/tb2-btl.db
+      CHECKPOINT_INTERVAL_SEC: "5"
+      INCLUSION_DEADLINE_SEC: "60"
+      BACKDATING_WINDOW_HOURS: "24"
+      MAX_PAYLOAD_BYTES: "16384"
+    ports:
+      - "127.0.0.1:8000:8000"
+    volumes:
+      - vol_tb2_btl:/data
+      - ./keys/private/tb2-btl:/run/secrets/keys:ro
+      - ./keys/public-manifest.json:/run/config/public-manifest.json:ro
+    networks:
+      - net_tb1_tb2
+      - net_tb2_tb3
+
+  # TB-3: Independent Oversight — 3 Witnesses + 2 Monitors
+  tb3-witness-1:
+    image: python:3.12-slim
+    profiles: ["e3-runtime"]
+    command: ["python", "-c", "print('Stage E3 placeholder: Witness 1 (tb3-witness-1)')"]
+    environment:
+      BTL_ZONE: TB-3
+      BTL_SERVICE: tb3-witness-1
+      BTL_DB_PATH: /data/tb3-witness-1.db
+      WITNESS_CLOCK_SKEW_SEC: "300"
+    ports:
+      - "127.0.0.1:8101:8101"
+    volumes:
+      - vol_tb3_w1:/data
+      - ./keys/private/tb3-witness-1:/run/secrets/keys:ro
+      - ./keys/public-manifest.json:/run/config/public-manifest.json:ro
+    networks:
+      - net_tb2_tb3
+
+  tb3-witness-2:
+    image: python:3.12-slim
+    profiles: ["e3-runtime"]
+    command: ["python", "-c", "print('Stage E3 placeholder: Witness 2 (tb3-witness-2)')"]
+    environment:
+      BTL_ZONE: TB-3
+      BTL_SERVICE: tb3-witness-2
+      BTL_DB_PATH: /data/tb3-witness-2.db
+      WITNESS_CLOCK_SKEW_SEC: "300"
+    ports:
+      - "127.0.0.1:8102:8102"
+    volumes:
+      - vol_tb3_w2:/data
+      - ./keys/private/tb3-witness-2:/run/secrets/keys:ro
+      - ./keys/public-manifest.json:/run/config/public-manifest.json:ro
+    networks:
+      - net_tb2_tb3
+
+  tb3-witness-3:
+    image: python:3.12-slim
+    profiles: ["e3-runtime"]
+    command: ["python", "-c", "print('Stage E3 placeholder: Witness 3 (tb3-witness-3)')"]
+    environment:
+      BTL_ZONE: TB-3
+      BTL_SERVICE: tb3-witness-3
+      BTL_DB_PATH: /data/tb3-witness-3.db
+      WITNESS_CLOCK_SKEW_SEC: "300"
+    ports:
+      - "127.0.0.1:8103:8103"
+    volumes:
+      - vol_tb3_w3:/data
+      - ./keys/private/tb3-witness-3:/run/secrets/keys:ro
+      - ./keys/public-manifest.json:/run/config/public-manifest.json:ro
+    networks:
+      - net_tb2_tb3
+
+  tb3-record-monitor:
+    image: python:3.12-slim
+    profiles: ["e3-runtime"]
+    command: ["python", "-c", "print('Stage E3 placeholder: Record Monitor (tb3-record-monitor)')"]
+    environment:
+      BTL_ZONE: TB-3
+      BTL_SERVICE: tb3-record-monitor
+      BTL_DB_PATH: /data/tb3-record-monitor.db
+    volumes:
+      - vol_tb3_rm:/data
+      - ./keys/public-manifest.json:/run/config/public-manifest.json:ro
+    networks:
+      - net_tb1_rm
+      - net_tb2_tb3
+
+  tb3-log-monitor:
+    image: python:3.12-slim
+    profiles: ["e3-runtime"]
+    command: ["python", "-c", "print('Stage E3 placeholder: 2nd Log Monitor (tb3-log-monitor)')"]
+    environment:
+      BTL_ZONE: TB-3
+      BTL_SERVICE: tb3-log-monitor
+      BTL_DB_PATH: /data/tb3-log-monitor.db
+    volumes:
+      - vol_tb3_lm:/data
+      - ./keys/public-manifest.json:/run/config/public-manifest.json:ro
+    networks:
+      - net_tb2_tb3
+
+volumes:
+  vol_tb1_rev:
+  vol_tb1_rti:
+  vol_tb1_land:
+  vol_tb2_btl:
+  vol_tb3_w1:
+  vol_tb3_w2:
+  vol_tb3_w3:
+  vol_tb3_rm:
+  vol_tb3_lm:
+
+networks:
+  net_tb1_tb2:
+  net_tb2_tb3:
+  net_tb1_rm:
+    internal: true

@@ -1,0 +1,45 @@
+# Secrets, Keys, and Environment Files (NF05)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+keys/
+secrets/
+
+# Trust-Zone SQLite Databases & WAL files (TB-1, TB-2, TB-3)
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+data/
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.egg-info/
+dist/
+build/
+
+# Node / Frontend
+node_modules/
+frontend/dist/
+.vite/
+coverage/
+
+# Local Reference Documentation (not tracked in git)
+docs/
+
+# OS & Editor
+.DS_Store
+Thumbs.db
+*.log

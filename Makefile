@@ -6,7 +6,7 @@ PYTEST ?= .venv/bin/pytest
 RUFF ?= .venv/bin/ruff
 MYPY ?= .venv/bin/mypy
 
-.PHONY: keys schemas test lint typecheck reset serve-core dev demo-faults
+.PHONY: keys schemas seed test lint typecheck reset serve-core dev demo-faults
 
 keys:
 	$(PYTHON) scripts/gen_dev_keys.py
@@ -14,11 +14,14 @@ keys:
 schemas:
 	$(PYTHON) -m packages.btl_contracts.export_schemas
 
+seed:
+	$(PYTHON) scripts/seed_synthetic.py
+
 test:
 	$(PYTEST) -v
 
 lint:
-	$(RUFF) check packages scripts tests
+	$(RUFF) check packages scripts services tests
 
 typecheck:
 	$(MYPY) --strict packages scripts
@@ -32,4 +35,4 @@ serve-core:
 dev: serve-core
 
 demo-faults:
-	@echo "Stub: Stage E3 fault-injection drills (FS-01..FS-12) not yet implemented."
+	$(PYTHON) scripts/simulate_faults.py --drill all

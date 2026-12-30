@@ -142,7 +142,10 @@ def generate_dev_keys(
         },
     }
 
-    # TB-1: Departments (Ed25519 role keys + isolated 32-byte HMAC secret per dept)
+    # TB-1: Departments (Ed25519 role keys + isolated 32-byte HMAC secret per dept
+    # + isolated Record Monitor read-export token hash per dept for IF-INT-01)
+    monitor_export_tokens: dict[str, str] = {}
+    monitor_hmac_audit_keys: dict[str, str] = {}
     for service, spec in DEPT_SPECS.items():
         org_id: str = spec["org_id"]
         dept_keys: list[dict[str, str]] = []
@@ -161,6 +164,16 @@ def generate_dev_keys(
         # Isolated 32-byte HMAC-SHA256 secret (NEVER placed in public manifest!)
         hmac_secret = secrets.token_bytes(32)
         _write_private_bytes(private_root / service / "hmac_secret.key", hmac_secret)
+        monitor_hmac_audit_keys[service] = base64.b64encode(hmac_secret).decode("ascii")
+
+        # Isolated IF-INT-01 Record Monitor read-export token (hash-only in dept dir)
+        export_token = secrets.token_urlsafe(32)
+        export_token_sha256 = hashlib.sha256(export_token.encode("utf-8")).hexdigest()
+        _write_private_bytes(
+            private_root / service / "monitor_export_token.sha256",
+            (export_token_sha256 + "\n").encode("ascii"),
+        )
+        monitor_export_tokens[service] = export_token
 
         manifest["trust_zones"]["TB-1"]["departments"][service] = {
             "org_id": org_id,
@@ -168,7 +181,17 @@ def generate_dev_keys(
             "allowed_event_types": spec["allowed_event_types"],
             "keys": dept_keys,
             "hmac_secret_present": True,
+            "monitor_export_token_present": True,
         }
+
+    _write_private_bytes(
+        private_root / "tb3-record-monitor" / "export_tokens.json",
+        (json.dumps(monitor_export_tokens, indent=2, sort_keys=True) + "\n").encode("utf-8"),
+    )
+    _write_private_bytes(
+        private_root / "tb3-record-monitor" / "hmac_audit_keys.json",
+        (json.dumps(monitor_hmac_audit_keys, indent=2, sort_keys=True) + "\n").encode("utf-8"),
+    )
 
     # TB-2: BTL Operator + Onboarding Authority
     for role in ("operator", "onboarding_auth"):

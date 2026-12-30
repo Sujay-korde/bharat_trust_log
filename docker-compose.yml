@@ -7,52 +7,104 @@ name: bharat-trust-log
 services:
   # TB-1: Issuing Departments (separate SQLite WAL DB per department)
   tb1-rev:
-    image: python:3.12-slim
+    build:
+      context: .
+      dockerfile: services/dept-emulators/Dockerfile
     profiles: ["e3-runtime"]
-    command: ["python", "-c", "print('Stage E3 placeholder: Mock MH Revenue Dept (tb1-rev)')"]
     environment:
       BTL_ZONE: TB-1
       BTL_SERVICE: tb1-rev
+      BTL_DEPT_ORG_ID: mh-revenue-demo
+      BTL_DEPT_SOURCE_URI: urn:btl:dept:mh-revenue-demo
+      BTL_DEPT_DOMAIN: certificate
       BTL_DB_PATH: /data/tb1-rev.db
+      BTL_DEPT_PORT: "8201"
+      BTL_DEPT_KEYS_DIR: /run/secrets/keys
+      BTL_DEPT_HMAC_SECRET_PATH: /run/secrets/keys/hmac_secret.key
+      BTL_DEPT_MONITOR_TOKEN_SHA256_FILE: /run/secrets/keys/monitor_export_token.sha256
+      BTL_CORE_URL: http://tb2-btl:8000
+      BTL_PUBLIC_MANIFEST_PATH: /run/config/public-manifest.json
+      BTL_REINSTATEMENT_ALLOWED: "1"
+      QUEUE_AGE_ALERT_SEC: "30"
     ports:
-      - "127.0.0.1:8011:8011"
+      - "127.0.0.1:8201:8201"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8201/readyz', timeout=2)"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
     volumes:
       - vol_tb1_rev:/data
       - ./keys/private/tb1-rev:/run/secrets/keys:ro
+      - ./keys/public-manifest.json:/run/config/public-manifest.json:ro
     networks:
       - net_tb1_tb2
       - net_tb1_rm
 
   tb1-rti:
-    image: python:3.12-slim
+    build:
+      context: .
+      dockerfile: services/dept-emulators/Dockerfile
     profiles: ["e3-runtime"]
-    command: ["python", "-c", "print('Stage E3 placeholder: Mock RTI MH v2.0 Dept (tb1-rti)')"]
     environment:
       BTL_ZONE: TB-1
       BTL_SERVICE: tb1-rti
+      BTL_DEPT_ORG_ID: mh-rti-demo
+      BTL_DEPT_SOURCE_URI: urn:btl:dept:mh-rti-demo
+      BTL_DEPT_DOMAIN: rti
       BTL_DB_PATH: /data/tb1-rti.db
+      BTL_DEPT_PORT: "8202"
+      BTL_DEPT_KEYS_DIR: /run/secrets/keys
+      BTL_DEPT_HMAC_SECRET_PATH: /run/secrets/keys/hmac_secret.key
+      BTL_DEPT_MONITOR_TOKEN_SHA256_FILE: /run/secrets/keys/monitor_export_token.sha256
+      BTL_CORE_URL: http://tb2-btl:8000
+      BTL_PUBLIC_MANIFEST_PATH: /run/config/public-manifest.json
+      QUEUE_AGE_ALERT_SEC: "30"
     ports:
-      - "127.0.0.1:8012:8012"
+      - "127.0.0.1:8202:8202"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8202/readyz', timeout=2)"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
     volumes:
       - vol_tb1_rti:/data
       - ./keys/private/tb1-rti:/run/secrets/keys:ro
+      - ./keys/public-manifest.json:/run/config/public-manifest.json:ro
     networks:
       - net_tb1_tb2
       - net_tb1_rm
 
   tb1-land:
-    image: python:3.12-slim
+    build:
+      context: .
+      dockerfile: services/dept-emulators/Dockerfile
     profiles: ["e3-runtime"]
-    command: ["python", "-c", "print('Stage E3 placeholder: Mock Land Authority e-Ferfar (tb1-land)')"]
     environment:
       BTL_ZONE: TB-1
       BTL_SERVICE: tb1-land
+      BTL_DEPT_ORG_ID: mh-land-demo
+      BTL_DEPT_SOURCE_URI: urn:btl:dept:mh-land-demo
+      BTL_DEPT_DOMAIN: land
       BTL_DB_PATH: /data/tb1-land.db
+      BTL_DEPT_PORT: "8203"
+      BTL_DEPT_KEYS_DIR: /run/secrets/keys
+      BTL_DEPT_HMAC_SECRET_PATH: /run/secrets/keys/hmac_secret.key
+      BTL_DEPT_MONITOR_TOKEN_SHA256_FILE: /run/secrets/keys/monitor_export_token.sha256
+      BTL_CORE_URL: http://tb2-btl:8000
+      BTL_PUBLIC_MANIFEST_PATH: /run/config/public-manifest.json
+      QUEUE_AGE_ALERT_SEC: "30"
     ports:
-      - "127.0.0.1:8013:8013"
+      - "127.0.0.1:8203:8203"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8203/readyz', timeout=2)"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
     volumes:
       - vol_tb1_land:/data
       - ./keys/private/tb1-land:/run/secrets/keys:ro
+      - ./keys/public-manifest.json:/run/config/public-manifest.json:ro
     networks:
       - net_tb1_tb2
       - net_tb1_rm
@@ -78,6 +130,11 @@ services:
       MAX_PAYLOAD_BYTES: "16384"
     ports:
       - "127.0.0.1:8000:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/readyz', timeout=2)"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
     volumes:
       - vol_tb2_btl:/data
       - ./keys/private/tb2-btl:/run/secrets/keys:ro
@@ -107,6 +164,11 @@ services:
       BTL_WITNESS_PORT: "8101"
     ports:
       - "127.0.0.1:8101:8101"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8101/readyz', timeout=2)"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
     volumes:
       - vol_tb3_w1:/data
       - ./keys/private/tb3-witness-1:/run/secrets/keys:ro
@@ -134,6 +196,11 @@ services:
       BTL_WITNESS_PORT: "8102"
     ports:
       - "127.0.0.1:8102:8102"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8102/readyz', timeout=2)"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
     volumes:
       - vol_tb3_w2:/data
       - ./keys/private/tb3-witness-2:/run/secrets/keys:ro
@@ -161,6 +228,11 @@ services:
       BTL_WITNESS_PORT: "8103"
     ports:
       - "127.0.0.1:8103:8103"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8103/readyz', timeout=2)"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
     volumes:
       - vol_tb3_w3:/data
       - ./keys/private/tb3-witness-3:/run/secrets/keys:ro
@@ -169,28 +241,59 @@ services:
       - net_tb2_tb3
 
   tb3-record-monitor:
-    image: python:3.12-slim
+    build:
+      context: .
+      dockerfile: services/monitors/Dockerfile
     profiles: ["e3-runtime"]
-    command: ["python", "-c", "print('Stage E3 placeholder: Record Monitor (tb3-record-monitor)')"]
     environment:
       BTL_ZONE: TB-3
       BTL_SERVICE: tb3-record-monitor
+      BTL_MONITOR_APP: btl_monitors.main:create_record_monitor_app
+      BTL_MONITOR_PORT: "8301"
       BTL_DB_PATH: /data/tb3-record-monitor.db
+      BTL_CORE_URL: http://tb2-btl:8000
+      BTL_PUBLIC_MANIFEST_PATH: /run/config/public-manifest.json
+      BTL_DEPT_EXPORT_TOKENS_FILE: /run/secrets/monitor/export_tokens.json
+      BTL_DEPT_HMAC_AUDIT_KEYS_FILE: /run/secrets/monitor/hmac_audit_keys.json
+      BTL_DEPT_EXPORT_URLS_JSON: '{"tb1-rev":"http://tb1-rev:8201/dept-export/v1/snapshot","tb1-rti":"http://tb1-rti:8202/dept-export/v1/snapshot","tb1-land":"http://tb1-land:8203/dept-export/v1/snapshot"}'
+    ports:
+      - "127.0.0.1:8301:8301"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8301/readyz', timeout=2)"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
     volumes:
       - vol_tb3_rm:/data
+      - ./keys/private/tb3-record-monitor:/run/secrets/monitor:ro
       - ./keys/public-manifest.json:/run/config/public-manifest.json:ro
     networks:
       - net_tb1_rm
       - net_tb2_tb3
 
   tb3-log-monitor:
-    image: python:3.12-slim
+    build:
+      context: .
+      dockerfile: services/monitors/Dockerfile
     profiles: ["e3-runtime"]
-    command: ["python", "-c", "print('Stage E3 placeholder: 2nd Log Monitor (tb3-log-monitor)')"]
     environment:
       BTL_ZONE: TB-3
       BTL_SERVICE: tb3-log-monitor
+      BTL_MONITOR_APP: btl_monitors.main:create_log_monitor_app
+      BTL_MONITOR_PORT: "8302"
       BTL_DB_PATH: /data/tb3-log-monitor.db
+      BTL_CORE_URL: http://tb2-btl:8000
+      BTL_LOG_ID: btl-demo-log-v1
+      BTL_LOG_ORIGIN: btl.demo.local/log/v1
+      BTL_PUBLIC_MANIFEST_PATH: /run/config/public-manifest.json
+      BTL_WITNESS_URLS_JSON: '{"tb3-witness-1":"http://tb3-witness-1:8101","tb3-witness-2":"http://tb3-witness-2:8102","tb3-witness-3":"http://tb3-witness-3:8103"}'
+    ports:
+      - "127.0.0.1:8302:8302"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8302/readyz', timeout=2)"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
     volumes:
       - vol_tb3_lm:/data
       - ./keys/public-manifest.json:/run/config/public-manifest.json:ro

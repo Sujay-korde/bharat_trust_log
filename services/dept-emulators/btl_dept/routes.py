@@ -15,11 +15,20 @@ from pydantic import BaseModel, ConfigDict, Field
 from btl_dept.adapter import OutboxAdapter
 from btl_dept.attack_lab import list_lab_drills, run_lab_drill
 from btl_dept.config import DeptSettings
+from btl_dept.demo_session import DEMO_SESSION_NOTICE, DemoRole, DemoSessionStore
 from btl_dept.errors import DeptError
 from btl_dept.store import DeptStore, connect_dept_db
 from btl_dept.workflows import DeptWorkflowService
 
 router = APIRouter()
+
+
+class DemoSessionRequest(BaseModel):
+    """Strict payload to mint a short-lived synthetic demo role session token."""
+
+    model_config = ConfigDict(extra="forbid", strict=True, frozen=True)
+
+    role: DemoRole
 
 
 class DisputeSubmitRequest(BaseModel):
@@ -217,6 +226,61 @@ def _require_attack_lab(request: Request) -> None:
         )
 
 
+def _get_demo_session_store(request: Request) -> DemoSessionStore:
+    store = getattr(request.app.state, "demo_sessions", None)
+    if store is None:
+        store = DemoSessionStore()
+        request.app.state.demo_sessions = store
+    return store  # type: ignore[no-any-return]
+
+
+def _require_demo_session(request: Request, allowed_roles: frozenset[DemoRole]) -> DemoRole:
+    auth_header = request.headers.get("authorization")
+    if not auth_header:
+        raise DeptError("UNAUTHENTICATED", "Demo session bearer token is required.", 401)
+    parts = auth_header.split(" ", 1)
+    if len(parts) != 2 or parts[0].lower() != "bearer" or not parts[1].strip():
+        raise DeptError("UNAUTHENTICATED", "Malformed Authorization bearer header.", 401)
+    role = _get_demo_session_store(request).verify(parts[1].strip())
+    if role is None:
+        raise DeptError("UNAUTHENTICATED", "Demo session token is invalid or expired.", 401)
+    if role not in allowed_roles:
+        raise DeptError("FORBIDDEN", "Demo session role is not permitted for this action.", 403)
+    return role
+
+
+_OFFICER_ONLY: frozenset[DemoRole] = frozenset({"officer"})
+_OFFICER_OR_AUDITOR: frozenset[DemoRole] = frozenset({"officer", "auditor"})
+
+
+@router.post(
+    "/dept/demo-session",
+    status_code=200,
+    summary="Issue short-lived scoped demo bearer token (synthetic walkthrough only)",
+    responses={429: {"description": "Demo session rate limit exceeded."}},
+)
+async def create_demo_session(request: Request, payload: DemoSessionRequest) -> JSONResponse:
+    client_host = request.client.host if request.client else "unknown"
+    store = _get_demo_session_store(request)
+    if not store.check_rate_limit(client_host):
+        raise DeptError(
+            "RATE_LIMITED",
+            "Too many demo session requests; wait before retrying.",
+            429,
+        )
+    token, ttl_sec = store.issue(payload.role)
+    return JSONResponse(
+        status_code=200,
+        content={
+            "token": token,
+            "role": payload.role,
+            "expires_in_sec": ttl_sec,
+            "notice": DEMO_SESSION_NOTICE,
+        },
+        headers={"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"},
+    )
+
+
 def _verify_monitor_export_token(request: Request, settings: DeptSettings) -> None:
     auth_header = request.headers.get("authorization")
     if not auth_header:
@@ -279,6 +343,7 @@ async def export_snapshot(
 )
 async def submit_dispute(request: Request, payload: DisputeSubmitRequest) -> dict[str, Any]:
     """Sign and submit a parallel dispute to TB-2 using the record's bound holder key."""
+    _require_demo_session(request, _OFFICER_ONLY)
     wf: DeptWorkflowService = request.app.state.workflow
     return wf.submit_dispute(
         record_ref=payload.record_ref,
@@ -294,6 +359,7 @@ async def submit_dispute(request: Request, payload: DisputeSubmitRequest) -> dic
     summary="Resolve an open dispute with 2 distinct keys (reviewer + approver)",
 )
 async def resolve_dispute(request: Request, payload: DisputeResolveRequest) -> dict[str, Any]:
+    _require_demo_session(request, _OFFICER_ONLY)
     wf = _require_domain(request, "certificate", "MH Revenue")
     return wf.resolve_dispute(
         record_ref=payload.record_ref,
@@ -314,6 +380,7 @@ async def resolve_dispute(request: Request, payload: DisputeResolveRequest) -> d
     summary="Issue synthetic MH Revenue certificate (outbox or sync validation)",
 )
 async def issue_certificate(request: Request, payload: IssueCertRequest) -> dict[str, Any]:
+    _require_demo_session(request, _OFFICER_ONLY)
     wf = _require_domain(request, "certificate", "MH Revenue")
     return wf.issue_certificate(
         record_type=payload.record_type,
@@ -330,6 +397,7 @@ async def issue_certificate(request: Request, payload: IssueCertRequest) -> dict
     summary="Correct synthetic MH Revenue certificate (links previous version as Superseded)",
 )
 async def correct_certificate(request: Request, payload: CorrectCertRequest) -> dict[str, Any]:
+    _require_demo_session(request, _OFFICER_ONLY)
     wf = _require_domain(request, "certificate", "MH Revenue")
     return wf.correct_certificate(
         record_ref=payload.record_ref,
@@ -346,6 +414,7 @@ async def correct_certificate(request: Request, payload: CorrectCertRequest) -> 
     summary="Revoke synthetic MH Revenue certificate (dual-signed)",
 )
 async def revoke_certificate(request: Request, payload: RevokeCertRequest) -> dict[str, Any]:
+    _require_demo_session(request, _OFFICER_ONLY)
     wf = _require_domain(request, "certificate", "MH Revenue")
     return wf.revoke_certificate(
         record_ref=payload.record_ref,
@@ -362,6 +431,7 @@ async def revoke_certificate(request: Request, payload: RevokeCertRequest) -> di
     summary="Reinstate revoked MH Revenue certificate (keeps revocation visible)",
 )
 async def reinstate_certificate(request: Request, payload: ReinstateCertRequest) -> dict[str, Any]:
+    _require_demo_session(request, _OFFICER_ONLY)
     wf = _require_domain(request, "certificate", "MH Revenue")
     return wf.reinstate_certificate(
         record_ref=payload.record_ref,
@@ -377,6 +447,7 @@ async def reinstate_certificate(request: Request, payload: ReinstateCertRequest)
 # ------------------------------------------------------------------
 @router.post("/dept/rti/receive", status_code=202, summary="Receive synthetic RTI application")
 async def rti_receive(request: Request, payload: RtiReceiveRequest) -> dict[str, Any]:
+    _require_demo_session(request, _OFFICER_ONLY)
     wf = _require_domain(request, "rti", "RTI Service")
     return wf.receive_rti_application(
         mock_inbox_handle=payload.mock_inbox_handle,
@@ -389,6 +460,7 @@ async def rti_receive(request: Request, payload: RtiReceiveRequest) -> dict[str,
 
 @router.post("/dept/rti/assign", status_code=202, summary="Assign RTI application to CPIO")
 async def rti_assign(request: Request, payload: RtiAssignRequest) -> dict[str, Any]:
+    _require_demo_session(request, _OFFICER_ONLY)
     wf = _require_domain(request, "rti", "RTI Service")
     return wf.assign_rti(
         payload.record_ref,
@@ -399,6 +471,7 @@ async def rti_assign(request: Request, payload: RtiAssignRequest) -> dict[str, A
 
 @router.post("/dept/rti/transfer", status_code=202, summary="Transfer RTI application")
 async def rti_transfer(request: Request, payload: RtiTransferRequest) -> dict[str, Any]:
+    _require_demo_session(request, _OFFICER_ONLY)
     wf = _require_domain(request, "rti", "RTI Service")
     return wf.transfer_rti(
         payload.record_ref,
@@ -410,6 +483,7 @@ async def rti_transfer(request: Request, payload: RtiTransferRequest) -> dict[st
 
 @router.post("/dept/rti/respond", status_code=202, summary="Issue RTI response (commitment only)")
 async def rti_respond(request: Request, payload: RtiRespondRequest) -> dict[str, Any]:
+    _require_demo_session(request, _OFFICER_ONLY)
     wf = _require_domain(request, "rti", "RTI Service")
     return wf.issue_rti_response(
         payload.record_ref,
@@ -422,6 +496,7 @@ async def rti_respond(request: Request, payload: RtiRespondRequest) -> dict[str,
     "/dept/rti/supplement", status_code=202, summary="Issue supplementary RTI response"
 )
 async def rti_supplement(request: Request, payload: RtiSupplementRequest) -> dict[str, Any]:
+    _require_demo_session(request, _OFFICER_ONLY)
     wf = _require_domain(request, "rti", "RTI Service")
     return wf.supplement_rti_response(
         payload.record_ref,
@@ -433,6 +508,7 @@ async def rti_supplement(request: Request, payload: RtiSupplementRequest) -> dic
 
 @router.post("/dept/rti/appeal", status_code=202, summary="Receive RTI first appeal")
 async def rti_appeal(request: Request, payload: RtiAppealRequest) -> dict[str, Any]:
+    _require_demo_session(request, _OFFICER_ONLY)
     wf = _require_domain(request, "rti", "RTI Service")
     return wf.receive_rti_appeal(
         payload.record_ref,
@@ -444,6 +520,7 @@ async def rti_appeal(request: Request, payload: RtiAppealRequest) -> dict[str, A
 
 @router.post("/dept/rti/appeal/decide", status_code=202, summary="Decide RTI first appeal (2-key)")
 async def rti_appeal_decide(request: Request, payload: RtiAppealDecideRequest) -> dict[str, Any]:
+    _require_demo_session(request, _OFFICER_ONLY)
     wf = _require_domain(request, "rti", "RTI Service")
     return wf.decide_rti_appeal(
         payload.record_ref,
@@ -458,6 +535,7 @@ async def rti_appeal_decide(request: Request, payload: RtiAppealDecideRequest) -
 # ------------------------------------------------------------------
 @router.post("/dept/land/register", status_code=202, summary="Register synthetic land deed")
 async def land_register(request: Request, payload: LandRegisterRequest) -> dict[str, Any]:
+    _require_demo_session(request, _OFFICER_ONLY)
     wf = _require_domain(request, "land", "Land Service")
     return wf.register_deed(
         mock_inbox_handle=payload.mock_inbox_handle,
@@ -470,6 +548,7 @@ async def land_register(request: Request, payload: LandRegisterRequest) -> dict[
 
 @router.post("/dept/land/initiate", status_code=202, summary="Initiate land mutation")
 async def land_initiate(request: Request, payload: LandInitiateRequest) -> dict[str, Any]:
+    _require_demo_session(request, _OFFICER_ONLY)
     wf = _require_domain(request, "land", "Land Service")
     return wf.initiate_mutation(
         payload.record_ref,
@@ -480,18 +559,21 @@ async def land_initiate(request: Request, payload: LandInitiateRequest) -> dict[
 
 @router.post("/dept/land/notice/issue", status_code=202, summary="Issue land mutation notice")
 async def land_issue_notice(request: Request, payload: LandStepRequest) -> dict[str, Any]:
+    _require_demo_session(request, _OFFICER_ONLY)
     wf = _require_domain(request, "land", "Land Service")
     return wf.issue_notice(payload.record_ref, sync_submit=payload.sync_submit)
 
 
 @router.post("/dept/land/notice/serve", status_code=202, summary="Serve land mutation notice")
 async def land_serve_notice(request: Request, payload: LandStepRequest) -> dict[str, Any]:
+    _require_demo_session(request, _OFFICER_ONLY)
     wf = _require_domain(request, "land", "Land Service")
     return wf.serve_notice(payload.record_ref, sync_submit=payload.sync_submit)
 
 
 @router.post("/dept/land/objection", status_code=202, summary="Record land objection")
 async def land_objection(request: Request, payload: LandObjectionRequest) -> dict[str, Any]:
+    _require_demo_session(request, _OFFICER_ONLY)
     wf = _require_domain(request, "land", "Land Service")
     return wf.record_objection(
         payload.record_ref,
@@ -504,6 +586,7 @@ async def land_objection(request: Request, payload: LandObjectionRequest) -> dic
     "/dept/land/certify", status_code=202, summary="Certify land mutation (2-key; enforces notice)"
 )
 async def land_certify(request: Request, payload: LandStepRequest) -> dict[str, Any]:
+    _require_demo_session(request, _OFFICER_ONLY)
     wf = _require_domain(request, "land", "Land Service")
     return wf.certify_mutation(payload.record_ref, sync_submit=payload.sync_submit)
 
@@ -514,6 +597,7 @@ async def land_certify(request: Request, payload: LandStepRequest) -> dict[str, 
     summary="Update Record of Rights (2-key + mandatory HMAC parcel uniqueness tag)",
 )
 async def land_update_ror(request: Request, payload: LandRorRequest) -> dict[str, Any]:
+    _require_demo_session(request, _OFFICER_ONLY)
     wf = _require_domain(request, "land", "Land Service")
     return wf.update_ror(
         payload.record_ref,
@@ -525,6 +609,7 @@ async def land_update_ror(request: Request, payload: LandRorRequest) -> dict[str
 
 @router.post("/dept/land/correct", status_code=202, summary="Correct land mutation (2-key)")
 async def land_correct(request: Request, payload: LandCorrectRequest) -> dict[str, Any]:
+    _require_demo_session(request, _OFFICER_ONLY)
     wf = _require_domain(request, "land", "Land Service")
     return wf.correct_mutation(
         payload.record_ref,
@@ -543,6 +628,7 @@ async def land_correct(request: Request, payload: LandCorrectRequest) -> dict[st
 )
 async def attack_lab_status(request: Request) -> dict[str, Any]:
     _require_attack_lab(request)
+    _require_demo_session(request, _OFFICER_OR_AUDITOR)
     return {
         "enabled": True,
         "mode": "sandboxed_synthetic_drill",
@@ -562,6 +648,7 @@ async def attack_lab_status(request: Request) -> dict[str, Any]:
 )
 async def attack_lab_run_drill(request: Request, drill_id: str) -> dict[str, Any]:
     _require_attack_lab(request)
+    _require_demo_session(request, _OFFICER_OR_AUDITOR)
     import asyncio
 
     return await asyncio.to_thread(run_lab_drill, drill_id)
@@ -583,6 +670,7 @@ async def get_proof_bundle(request: Request, event_id: str) -> JSONResponse:
     Confidential nonce_b64 stays strictly inside TB-1/holder wallet and is never
     sent to TB-2 or written to logs/errors.
     """
+    _require_demo_session(request, _OFFICER_ONLY)
     store: DeptStore = request.app.state.store
     item = store.get_outbox_item(event_id)
     if item is None:
@@ -607,6 +695,7 @@ async def get_proof_bundle(request: Request, event_id: str) -> JSONResponse:
 )
 async def get_mock_inbox(request: Request, mock_inbox_handle: str) -> dict[str, Any]:
     """Return local off-log alerts strictly inside TB-1 (never shared with TB-2)."""
+    _require_demo_session(request, _OFFICER_ONLY)
     store: DeptStore = request.app.state.store
     msgs = store.list_inbox_messages(mock_inbox_handle)
     return {

@@ -1,4 +1,6 @@
 import React, { useCallback, useEffect, useState } from "react";
+import { useI18n } from "../i18n/I18nContext";
+import { demoFetch } from "../lib/demoSession";
 
 interface LabDrillSummary {
   drill_id: string;
@@ -21,6 +23,7 @@ interface LabDrillResult {
 const FALLBACK_DRILL_COUNT = 7;
 
 export const InsiderAttackLab: React.FC = () => {
+  const { t } = useI18n();
   const [enabled, setEnabled] = useState<boolean | null>(null);
   const [drills, setDrills] = useState<LabDrillSummary[]>([]);
   const [results, setResults] = useState<Record<string, LabDrillResult>>({});
@@ -31,7 +34,7 @@ export const InsiderAttackLab: React.FC = () => {
   const loadStatus = useCallback(async () => {
     setLoadError(null);
     try {
-      const res = await fetch("/api/rev/dept/attack-lab/status");
+      const res = await demoFetch("/api/rev", "/dept/attack-lab/status", { method: "GET" }, "auditor");
       if (res.status === 403 || res.status === 404) {
         setEnabled(false);
         setDrills([]);
@@ -62,9 +65,12 @@ export const InsiderAttackLab: React.FC = () => {
     setRunningId(drillId);
     setLoadError(null);
     try {
-      const res = await fetch(`/api/rev/dept/attack-lab/drills/${encodeURIComponent(drillId)}`, {
-        method: "POST",
-      });
+      const res = await demoFetch(
+        "/api/rev",
+        `/dept/attack-lab/drills/${encodeURIComponent(drillId)}`,
+        { method: "POST" },
+        "auditor"
+      );
       if (res.status === 403) {
         setEnabled(false);
         setLoadError("Attack Lab is disabled in this environment (BTL_ENABLE_ATTACK_LAB!=1).");
@@ -98,6 +104,7 @@ export const InsiderAttackLab: React.FC = () => {
   return (
     <section
       data-testid="insider-attack-lab"
+      aria-label={t.ariaAttackLab}
       className="btl-card border-t-4 border-t-[#B91C1C] p-6"
     >
       <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[#D6E0EB] pb-4">

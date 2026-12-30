@@ -464,8 +464,13 @@ def test_03_06_27_cert_lifecycle_bundle_and_inbox(tmp_path: Path) -> None:
         ]
 
         # COMP-12 off-log mock inbox received alerts for all 4 lineage transitions
+        rev_base = stack.dept_nodes["tb1-rev"].base_url
+        rev_tok = httpx.post(
+            f"{rev_base}/dept/demo-session", json={"role": "officer"}, timeout=2.0
+        ).json()["token"]
         r_inbox = httpx.get(
-            f"{stack.dept_nodes['tb1-rev'].base_url}/dept/inbox/{inbox_handle}",
+            f"{rev_base}/dept/inbox/{inbox_handle}",
+            headers={"Authorization": f"Bearer {rev_tok}"},
             timeout=2.0,
         )
         assert r_inbox.status_code == 200
@@ -754,8 +759,13 @@ def test_24_25_land_chain_dispute_and_if_int_01_auth(tmp_path: Path) -> None:
         assert r_bad_disp.status_code == 401
 
         # Valid dispute via dept demo helper -> 202, non-mutating!
+        rev_base = stack.dept_nodes["tb1-rev"].base_url
+        rev_tok = httpx.post(
+            f"{rev_base}/dept/demo-session", json={"role": "officer"}, timeout=2.0
+        ).json()["token"]
         r_good_disp = httpx.post(
-            f"{stack.dept_nodes['tb1-rev'].base_url}/dept/disputes/submit",
+            f"{rev_base}/dept/disputes/submit",
+            headers={"Authorization": f"Bearer {rev_tok}"},
             json={
                 "record_ref": rref,
                 "target_event_id": evt_id,

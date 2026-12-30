@@ -37,6 +37,7 @@ export const I18nProvider: React.FC<{ children: React.ReactNode }> = ({ children
   useEffect(() => {
     if (typeof document !== "undefined") {
       document.documentElement.lang = lang;
+      document.title = TRANSLATIONS[lang].docTitle;
     }
     try {
       window.localStorage.setItem(LANG_STORAGE_KEY, lang);

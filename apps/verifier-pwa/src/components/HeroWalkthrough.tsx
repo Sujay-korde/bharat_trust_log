@@ -59,10 +59,10 @@ export const HeroWalkthrough: React.FC = () => {
           }}
           aria-label={
             reducedMotion
-              ? "Show next walkthrough step"
+              ? t.ariaWalkthroughNext
               : playing
-                ? "Pause walkthrough animation"
-                : "Play walkthrough animation"
+                ? t.ariaWalkthroughPause
+                : t.ariaWalkthroughPlay
           }
           className="focus-ring inline-flex items-center gap-1.5 rounded-full border border-[#CBD5E1] bg-white px-2.5 py-0.5 text-[11px] font-medium text-[#334E68] transition-colors hover:border-[#0F2942] hover:text-[#0F2942]"
         >
@@ -97,13 +97,7 @@ export const HeroWalkthrough: React.FC = () => {
           aria-label={beat.title}
         >
           {/* Beat 1: Department issues & seals */}
-          <g
-            style={{
-              opacity: activeBeat === 0 ? 1 : 0,
-              transition: "opacity 0.28s cubic-bezier(0.4, 0, 0.2, 1)",
-              pointerEvents: activeBeat === 0 ? "auto" : "none",
-            }}
-          >
+          <g className={activeBeat === 0 ? "btl-beat btl-beat-active" : "btl-beat"}>
             <rect x="34" y="34" width="176" height="142" rx="12" fill="#FFFFFF" stroke="#0F2942" strokeWidth="1.8" />
             <rect x="34" y="34" width="176" height="26" rx="12" fill="#0F2942" />
             <rect x="34" y="48" width="176" height="12" fill="#0F2942" />
@@ -125,13 +119,7 @@ export const HeroWalkthrough: React.FC = () => {
           </g>
 
           {/* Beat 2: Logged & witnessed publicly */}
-          <g
-            style={{
-              opacity: activeBeat === 1 ? 1 : 0,
-              transition: "opacity 0.28s cubic-bezier(0.4, 0, 0.2, 1)",
-              pointerEvents: activeBeat === 1 ? "auto" : "none",
-            }}
-          >
+          <g className={activeBeat === 1 ? "btl-beat btl-beat-active" : "btl-beat"}>
             <rect x="24" y="34" width="332" height="58" rx="12" fill="#FFFFFF" stroke="#0F2942" strokeWidth="1.6" />
             <text x="42" y="54" fontFamily="system-ui, sans-serif" fontSize="10" fontWeight="600" fill="#4A6178">APPEND-ONLY LOG</text>
             <rect x="42" y="63" width="52" height="18" rx="5" fill="#F1F5F9" stroke="#CBD5E1" />
@@ -171,13 +159,7 @@ export const HeroWalkthrough: React.FC = () => {
           </g>
 
           {/* Beat 3: Verify anywhere, even offline */}
-          <g
-            style={{
-              opacity: activeBeat === 2 ? 1 : 0,
-              transition: "opacity 0.28s cubic-bezier(0.4, 0, 0.2, 1)",
-              pointerEvents: activeBeat === 2 ? "auto" : "none",
-            }}
-          >
+          <g className={activeBeat === 2 ? "btl-beat btl-beat-active" : "btl-beat"}>
             <rect x="34" y="66" width="96" height="84" rx="10" fill="#FFFFFF" stroke="#0F2942" strokeWidth="1.6" />
             <rect x="48" y="84" width="44" height="6" rx="3" fill="#0F2942" />
             <rect x="48" y="98" width="66" height="4" rx="2" fill="#334E68" fillOpacity="0.35" />
@@ -198,13 +180,7 @@ export const HeroWalkthrough: React.FC = () => {
           </g>
 
           {/* Beat 4: Alterations fail instantly */}
-          <g
-            style={{
-              opacity: activeBeat === 3 ? 1 : 0,
-              transition: "opacity 0.28s cubic-bezier(0.4, 0, 0.2, 1)",
-              pointerEvents: activeBeat === 3 ? "auto" : "none",
-            }}
-          >
+          <g className={activeBeat === 3 ? "btl-beat btl-beat-active" : "btl-beat"}>
             <rect x="22" y="42" width="156" height="128" rx="12" fill="#FFFFFF" stroke="#0E7A5F" strokeWidth="1.8" />
             <rect x="22" y="42" width="156" height="32" rx="12" fill="#E6F4F0" />
             <rect x="22" y="62" width="156" height="12" fill="#E6F4F0" />
@@ -237,7 +213,7 @@ export const HeroWalkthrough: React.FC = () => {
             <p className="text-sm font-semibold text-[#0F2942]">{beat.title}</p>
             <p className="mt-0.5 text-xs text-[#4A6178]">{beat.caption}</p>
           </div>
-          <div className="flex shrink-0 items-center gap-1.5 pt-1" role="tablist" aria-label="Walkthrough steps">
+          <div className="flex shrink-0 items-center gap-1.5 pt-1" role="tablist" aria-label={t.ariaWalkthroughSteps}>
             {t.walkthroughBeats.map((b, idx) => {
               const active = idx === activeBeat;
               return (
@@ -246,7 +222,7 @@ export const HeroWalkthrough: React.FC = () => {
                   type="button"
                   role="tab"
                   aria-selected={active}
-                  aria-label={`Show step ${idx + 1}: ${b.title}`}
+                  aria-label={t.ariaWalkthroughStep(idx + 1, b.title)}
                   onClick={() => {
                     setActiveBeat(idx);
                     setPlaying(false);

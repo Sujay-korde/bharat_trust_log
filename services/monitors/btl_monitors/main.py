@@ -37,6 +37,10 @@ from btl_monitors.routes import router as monitor_router
 ClockFn = Callable[[], datetime]
 _SAFE_REQ_ID_RE: Final[re.Pattern[str]] = re.compile(r"^[A-Za-z0-9._-]{1,64}$")
 _CSP_HEADER: Final[bytes] = b"default-src 'none'; connect-src 'self'; frame-ancestors 'none'"
+_PERMISSIONS_POLICY: Final[bytes] = (
+    b"camera=(), microphone=(), geolocation=(), payment=(), interest-cohort=()"
+)
+_HSTS_HEADER: Final[bytes] = b"max-age=31536000; includeSubDomains"
 
 
 def _sanitize_req_id(raw: str | None) -> str:
@@ -71,6 +75,10 @@ class _SecurityHeadersMiddleware:
             return
         headers = list(scope.get("headers") or [])
         req_id = _sanitize_req_id(_extract_header(headers, b"x-request-id"))
+        xfp = _extract_header(headers, b"x-forwarded-proto")
+        is_https = str(scope.get("scheme", "")).lower() == "https" or (
+            xfp is not None and xfp.split(",", 1)[0].strip().lower() == "https"
+        )
         scope.setdefault("state", {})["request_id"] = req_id
         req_id_bytes = req_id.encode("ascii")
 
@@ -81,6 +89,10 @@ class _SecurityHeadersMiddleware:
                 out = _upsert_header(out, b"x-content-type-options", b"nosniff")
                 out = _upsert_header(out, b"content-security-policy", _CSP_HEADER)
                 out = _upsert_header(out, b"referrer-policy", b"no-referrer")
+                out = _upsert_header(out, b"permissions-policy", _PERMISSIONS_POLICY)
+                out = _upsert_header(out, b"cache-control", b"no-store")
+                if is_https:
+                    out = _upsert_header(out, b"strict-transport-security", _HSTS_HEADER)
                 message = {**message, "headers": out}
             await send(message)
 

@@ -4,11 +4,14 @@ import { useI18n } from "../i18n/I18nContext";
 import type { Lang } from "../i18n/translations";
 
 export type AppTab = "verify" | "demo" | "monitors";
+export type WorkspaceRole = "citizen" | "officer" | "auditor";
 export type TextScale = 14 | 16 | 18;
 
 interface AppShellProps {
   activeTab: AppTab;
   onSelectTab: (tab: AppTab) => void;
+  activeRole?: WorkspaceRole;
+  onSelectRole?: (role: WorkspaceRole) => void;
   isOnline: boolean;
   connectivity?: ConnectivityState;
   textScale: TextScale;
@@ -47,6 +50,8 @@ const TabIcon: React.FC<{ id: AppTab; active: boolean }> = ({ id, active }) => {
 export const AppShell: React.FC<AppShellProps> = ({
   activeTab,
   onSelectTab,
+  activeRole,
+  onSelectRole,
   isOnline,
   connectivity,
   textScale,
@@ -58,6 +63,9 @@ export const AppShell: React.FC<AppShellProps> = ({
 }) => {
   const { lang, setLang, t } = useI18n();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const resolvedRole: WorkspaceRole =
+    activeRole ??
+    (activeTab === "demo" ? "officer" : activeTab === "monitors" ? "auditor" : "citizen");
   const resolvedStatus: ConnectivityState =
     connectivity ?? (isOnline ? "connected" : "offline");
   const statusPillStyle =
@@ -80,10 +88,28 @@ export const AppShell: React.FC<AppShellProps> = ({
         : t.statusOffline;
   const statusAria =
     resolvedStatus === "connected"
-      ? "Log connectivity: Connected — backend reachable"
+      ? t.ariaStatusConnected
       : resolvedStatus === "degraded"
-        ? "Log connectivity: Degraded — backend probe unreachable"
-        : "Log connectivity: Offline — local verification only";
+        ? t.ariaStatusDegraded
+        : t.ariaStatusOffline;
+
+  const roleOptions: { id: WorkspaceRole; label: string; tab: AppTab }[] = [
+    { id: "citizen", label: t.roleCitizen, tab: "verify" },
+    { id: "officer", label: t.roleOfficer, tab: "demo" },
+    { id: "auditor", label: t.roleAuditor, tab: "monitors" },
+  ];
+
+  const handleRoleSelect = (role: WorkspaceRole, tab: AppTab) => {
+    if (onSelectRole) {
+      onSelectRole(role);
+    } else {
+      onSelectTab(tab);
+    }
+    setMobileMenuOpen(false);
+    if (typeof window !== "undefined" && typeof window.scrollTo === "function") {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+  };
 
   const tabs: { id: AppTab; label: string; sub: string }[] = [
     { id: "verify", label: t.tabVerify, sub: t.navSubVerify },
@@ -126,15 +152,6 @@ export const AppShell: React.FC<AppShellProps> = ({
             </div>
 
             <div className="flex items-center gap-2 sm:gap-3">
-              <a
-                href="#main-content"
-                className="hidden text-slate-200 underline-offset-2 hover:text-white hover:underline sm:inline"
-              >
-                {t.skipToMain}
-              </a>
-
-              <span aria-hidden="true" className="hidden h-3 w-px bg-white/25 sm:inline-block" />
-
               {/* Font scaling controls */}
               <div className="flex items-center gap-0.5" role="group" aria-label={t.textSizeAria}>
                 {scaleOptions.map((opt) => {
@@ -182,6 +199,7 @@ export const AppShell: React.FC<AppShellProps> = ({
               </label>
               <select
                 id="btl-lang-select"
+                name="language"
                 value={lang}
                 onChange={(e) => setLang(e.target.value as Lang)}
                 aria-label={t.languageAria}
@@ -366,6 +384,44 @@ export const AppShell: React.FC<AppShellProps> = ({
               </div>
             </div>
           )}
+        </div>
+        {/* Row 3: Compact Role Lens Switcher Strip */}
+        <div className="border-b border-[#D6E0EB] bg-[#F7F9FC]">
+          <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 px-4 py-1.5">
+            <div
+              role="group"
+              aria-label={t.ariaRoleSwitcher}
+              className="flex flex-wrap items-center gap-1.5"
+            >
+              {roleOptions.map((r) => {
+                const active = resolvedRole === r.id;
+                return (
+                  <button
+                    key={r.id}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => handleRoleSelect(r.id, r.tab)}
+                    className={`focus-ring rounded-full border px-3 py-0.5 text-[11px] font-semibold transition-all ${
+                      active
+                        ? "border-[#0F2942] bg-[#0F2942] text-white shadow-xs"
+                        : "border-[#CBD5E1] bg-white text-[#334E68] hover:border-[#0F2942] hover:text-[#0F2942]"
+                    }`}
+                  >
+                    {r.label}
+                  </button>
+                );
+              })}
+            </div>
+            {(resolvedRole === "officer" || resolvedRole === "auditor") && (
+              <p
+                data-testid="demo-role-notice"
+                className="text-[11px] font-medium text-[#92400E]"
+              >
+                Demo role session for synthetic walkthrough — production enforces mTLS, OIDC RBAC,
+                and HSM-backed dual signing.
+              </p>
+            )}
+          </div>
         </div>
       </header>
 

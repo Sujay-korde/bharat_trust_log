@@ -44,6 +44,26 @@ AUDITED_HTTP_STATUSES: Final[frozenset[int]] = frozenset({400, 401, 403, 409, 41
 MUTATING_METHODS: Final[frozenset[str]] = frozenset({"POST", "PUT", "PATCH"})
 _SAFE_REQUEST_ID_RE: Final[re.Pattern[str]] = re.compile(r"^[A-Za-z0-9._-]{1,64}$")
 _CSP_HEADER: Final[bytes] = b"default-src 'none'; connect-src 'self'; frame-ancestors 'none'"
+_PERMISSIONS_POLICY: Final[bytes] = (
+    b"camera=(), microphone=(), geolocation=(), payment=(), interest-cohort=()"
+)
+_HSTS_HEADER: Final[bytes] = b"max-age=31536000; includeSubDomains"
+_NO_STORE_GET_PREFIXES: Final[tuple[str, ...]] = (
+    "/v1/checkpoints/",
+    "/v1/records/",
+    "/v1/proofs/",
+    "/v1/entries",
+    "/v1/organizations/",
+    "/monitor/v1/",
+    "/dept/",
+)
+
+
+def _is_https_scope(scope: Scope, req_headers: list[tuple[bytes, bytes]]) -> bool:
+    if str(scope.get("scheme", "")).lower() == "https":
+        return True
+    xfp = _extract_header(req_headers, b"x-forwarded-proto")
+    return xfp is not None and xfp.split(",", 1)[0].strip().lower() == "https"
 
 _HTTP_STATUS_CODE_MAP: Final[dict[int, tuple[str, str]]] = {
     400: ("INVALID_REQUEST", "Request could not be processed."),
@@ -162,6 +182,12 @@ class RequestIdAndSecurityHeadersMiddleware:
         state = scope.setdefault("state", {})
         state["request_id"] = request_id
         method = str(scope.get("method", "GET")).upper()
+        path = str(scope.get("path", "/"))
+        is_https = _is_https_scope(scope, req_headers)
+        must_no_store = (
+            method in MUTATING_METHODS
+            or path.startswith(_NO_STORE_GET_PREFIXES)
+        )
         req_id_bytes = request_id.encode("ascii")
 
         async def _send_with_headers(message: Message) -> None:
@@ -172,7 +198,10 @@ class RequestIdAndSecurityHeadersMiddleware:
                 headers = _upsert_header(headers, b"x-content-type-options", b"nosniff")
                 headers = _upsert_header(headers, b"content-security-policy", _CSP_HEADER)
                 headers = _upsert_header(headers, b"referrer-policy", b"no-referrer")
-                if method in MUTATING_METHODS or status_code >= 400:
+                headers = _upsert_header(headers, b"permissions-policy", _PERMISSIONS_POLICY)
+                if is_https:
+                    headers = _upsert_header(headers, b"strict-transport-security", _HSTS_HEADER)
+                if must_no_store or status_code >= 400:
                     headers = _upsert_header(headers, b"cache-control", b"no-store")
                 message = {**message, "headers": headers}
             await send(message)

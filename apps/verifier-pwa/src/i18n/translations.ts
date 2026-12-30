@@ -281,6 +281,26 @@ export interface Translations {
   auditOnlineCountFmt: (online: number) => string;
   auditStatusAttention: string;
   auditStatusHealthy: string;
+
+  // Phase 3: Document title, role switcher, localized aria-labels
+  docTitle: string;
+  roleCitizen: string;
+  roleOfficer: string;
+  roleAuditor: string;
+  ariaRoleSwitcher: string;
+  ariaStatusConnected: string;
+  ariaStatusDegraded: string;
+  ariaStatusOffline: string;
+  ariaUploadBundle: string;
+  ariaAttachDoc: string;
+  ariaWalkthroughNext: string;
+  ariaWalkthroughPause: string;
+  ariaWalkthroughPlay: string;
+  ariaWalkthroughSteps: string;
+  ariaWalkthroughStep: (idx: number, title: string) => string;
+  ariaJudgeWalkthrough: string;
+  ariaCloseWalkthrough: string;
+  ariaAttackLab: string;
 }
 
 const EN: Translations = {
@@ -646,6 +666,25 @@ const EN: Translations = {
   auditOnlineCountFmt: (online) => `${online} of 2 online`,
   auditStatusAttention: "Attention Needed",
   auditStatusHealthy: "Responding Normally",
+
+  docTitle: "Bharat Trust Log — Offline Proof Verifier (Synthetic Demo)",
+  roleCitizen: "Citizen Verifier",
+  roleOfficer: "Department Officer",
+  roleAuditor: "Independent Auditor",
+  ariaRoleSwitcher: "Workspace role selector",
+  ariaStatusConnected: "Log connectivity: Connected — backend reachable",
+  ariaStatusDegraded: "Log connectivity: Degraded — backend probe unreachable",
+  ariaStatusOffline: "Log connectivity: Offline — local verification only",
+  ariaUploadBundle: "Upload certificate proof bundle JSON file",
+  ariaAttachDoc: "Attach Record File (Optional) to Recompute Digest",
+  ariaWalkthroughNext: "Show next walkthrough step",
+  ariaWalkthroughPause: "Pause walkthrough animation",
+  ariaWalkthroughPlay: "Play walkthrough animation",
+  ariaWalkthroughSteps: "Walkthrough steps",
+  ariaWalkthroughStep: (idx, title) => `Show step ${idx}: ${title}`,
+  ariaJudgeWalkthrough: "Open 3-minute judge walkthrough guide",
+  ariaCloseWalkthrough: "Close walkthrough guide",
+  ariaAttackLab: "Sandboxed Insider Attack Lab controls",
 };
 
 const HI: Translations = {
@@ -1006,6 +1045,25 @@ const HI: Translations = {
   auditOnlineCountFmt: (online) => `2 में से ${online} चालू`,
   auditStatusAttention: "ध्यान ज़रूरी",
   auditStatusHealthy: "सामान्य जवाब",
+
+  docTitle: "भारत ट्रस्ट लॉग — ऑफ़लाइन प्रमाण जांचकर्ता (नमूना डेमो)",
+  roleCitizen: "नागरिक जांचकर्ता",
+  roleOfficer: "विभागीय अधिकारी",
+  roleAuditor: "स्वतंत्र निरीक्षक",
+  ariaRoleSwitcher: "भूमिका चुनें",
+  ariaStatusConnected: "लॉग कनेक्शन: जुड़ा है — सेवा उपलब्ध",
+  ariaStatusDegraded: "लॉग कनेक्शन: बाधित — बैकएंड जाँच विफल",
+  ariaStatusOffline: "लॉग कनेक्शन: ऑफ़लाइन — केवल ब्राउज़र जाँच",
+  ariaUploadBundle: "प्रमाणपत्र प्रूफ बंडल JSON फ़ाइल अपलोड करें",
+  ariaAttachDoc: "डाइजेस्ट दोबारा जाँचने के लिए रिकॉर्ड फ़ाइल जोड़ें",
+  ariaWalkthroughNext: "अगला चरण दिखाएँ",
+  ariaWalkthroughPause: "एनीमेशन रोकें",
+  ariaWalkthroughPlay: "एनीमेशन चलाएँ",
+  ariaWalkthroughSteps: "परिचय के चरण",
+  ariaWalkthroughStep: (idx, title) => `चरण ${idx} दिखाएँ: ${title}`,
+  ariaJudgeWalkthrough: "3-मिनट डेमो मार्गदर्शिका खोलें",
+  ariaCloseWalkthrough: "डेमो मार्गदर्शिका बंद करें",
+  ariaAttackLab: "सैंडबॉक्स इनसाइडर अटैक लैब नियंत्रण",
 };
 
 const MR: Translations = {
@@ -1366,6 +1424,25 @@ const MR: Translations = {
   auditOnlineCountFmt: (online) => `2 पैकी ${online} चालू`,
   auditStatusAttention: "लक्ष देणे गरजेचे",
   auditStatusHealthy: "सुरळीत चालू",
+
+  docTitle: "भारत ट्रस्ट लॉग — ऑफलाइन तपासणी (नमुना डेमो)",
+  roleCitizen: "नागरिक तपासनीस",
+  roleOfficer: "विभागीय अधिकारी",
+  roleAuditor: "स्वतंत्र तपासनीस",
+  ariaRoleSwitcher: "कामाची भूमिका निवडा",
+  ariaStatusConnected: "लॉग जोडणी: जोडलेले — सेवा उपलब्ध",
+  ariaStatusDegraded: "लॉग जोडणी: मर्यादित — बॅकएंड प्रतिसाद नाही",
+  ariaStatusOffline: "लॉग जोडणी: ऑफलाइन — फक्त स्थानिक तपासणी",
+  ariaUploadBundle: "प्रमाणपत्र प्रूफ बंडल JSON फाईल अपलोड करा",
+  ariaAttachDoc: "डायजेस्ट पुन्हा तपासण्यासाठी मूळ फाईल जोडा",
+  ariaWalkthroughNext: "पुढचा टप्पा दाखवा",
+  ariaWalkthroughPause: "अॅनिमेशन थांबवा",
+  ariaWalkthroughPlay: "अॅनिमेशन सुरू करा",
+  ariaWalkthroughSteps: "माहितीचे टप्पे",
+  ariaWalkthroughStep: (idx, title) => `टप्पा ${idx} दाखवा: ${title}`,
+  ariaJudgeWalkthrough: "3 मिनिटांचे डेमो मार्गदर्शन उघडा",
+  ariaCloseWalkthrough: "डेमो मार्गदर्शन बंद करा",
+  ariaAttackLab: "सँडबॉक्स इनसाइडर अटॅक लॅब नियंत्रणे",
 };
 
 export const TRANSLATIONS: Record<Lang, Translations> = {

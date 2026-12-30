@@ -1,6 +1,7 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useI18n } from "../i18n/I18nContext";
 import { InsiderAttackLab } from "./InsiderAttackLab";
+import { MeasuredScaleCard } from "./MeasuredScaleCard";
 
 interface MonitorAlert {
   alert_id?: string;
@@ -28,6 +29,7 @@ interface MonitorFeedState {
 }
 
 interface MonitorsViewProps {
+  focusLab?: boolean;
   onInspectProof?: (eventId: string | null, recordRef: string | null) => void;
 }
 
@@ -298,11 +300,18 @@ const MonitorPanel: React.FC<{
   );
 };
 
-export const MonitorsView: React.FC<MonitorsViewProps> = ({ onInspectProof }) => {
+export const MonitorsView: React.FC<MonitorsViewProps> = ({ focusLab = false, onInspectProof }) => {
   const { t } = useI18n();
   const [rmState, setRmState] = useState<MonitorFeedState | null>(null);
   const [lmState, setLmState] = useState<MonitorFeedState | null>(null);
   const [loading, setLoading] = useState(false);
+  const labRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (focusLab && labRef.current && typeof labRef.current.scrollIntoView === "function") {
+      labRef.current.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  }, [focusLab]);
 
   const refresh = useCallback(async () => {
     setLoading(true);
@@ -418,7 +427,12 @@ export const MonitorsView: React.FC<MonitorsViewProps> = ({ onInspectProof }) =>
         </div>
 
         {/* Sandboxed Insider Attack Lab */}
-        <InsiderAttackLab />
+        <div ref={labRef}>
+          <InsiderAttackLab />
+        </div>
+
+        {/* Measured Scale & National Pilot Readiness (exact e5 benchmarks) */}
+        <MeasuredScaleCard />
 
         {/* Plain-language legend */}
         <section className="btl-card p-5">

@@ -1,10 +1,48 @@
 import React, { useEffect, useState } from "react";
 import { AboutLimitsModal } from "./components/AboutLimitsModal";
-import { AppShell, type AppTab, type TextScale } from "./components/AppShell";
+import { AppShell, type AppTab, type TextScale, type WorkspaceRole } from "./components/AppShell";
 import { DemoConsoleView, type DeptSection } from "./components/DemoConsoleView";
+import { JudgeWalkthrough, type WalkthroughTarget } from "./components/JudgeWalkthrough";
 import { MonitorsView } from "./components/MonitorsView";
 import { VerifierView } from "./components/VerifierView";
 import { useLogConnectivity } from "./hooks/useLogConnectivity";
+
+interface RouteState {
+  tab: AppTab;
+  role: WorkspaceRole;
+  dept: DeptSection | null;
+  focusLab: boolean;
+}
+
+function parseHashRoute(hash: string): RouteState {
+  const clean = hash.replace(/^#/, "").toLowerCase();
+  if (clean === "/officer/revenue") {
+    return { tab: "demo", role: "officer", dept: "revenue", focusLab: false };
+  }
+  if (clean === "/officer/rti") {
+    return { tab: "demo", role: "officer", dept: "rti", focusLab: false };
+  }
+  if (clean === "/officer/land") {
+    return { tab: "demo", role: "officer", dept: "land", focusLab: false };
+  }
+  if (clean === "/audit") {
+    return { tab: "monitors", role: "auditor", dept: null, focusLab: false };
+  }
+  if (clean === "/lab") {
+    return { tab: "monitors", role: "auditor", dept: null, focusLab: true };
+  }
+  return { tab: "verify", role: "citizen", dept: null, focusLab: false };
+}
+
+function routeToHash(tab: AppTab, dept: DeptSection | null, focusLab = false): string {
+  if (tab === "demo") {
+    return `#/officer/${dept ?? "revenue"}`;
+  }
+  if (tab === "monitors") {
+    return focusLab ? "#/lab" : "#/audit";
+  }
+  return "#/verify";
+}
 
 const TEXT_SCALE_KEY = "btl_text_scale";
 const HIGH_CONTRAST_KEY = "btl_high_contrast";
@@ -30,8 +68,12 @@ function readInitialContrast(): boolean {
 }
 
 export const App: React.FC = () => {
-  const [activeTab, setActiveTab] = useState<AppTab>("verify");
-  const [focusedDept, setFocusedDept] = useState<DeptSection | null>(null);
+  const initialRoute =
+    typeof window !== "undefined" ? parseHashRoute(window.location.hash) : parseHashRoute("");
+  const [activeTab, setActiveTab] = useState<AppTab>(initialRoute.tab);
+  const [activeRole, setActiveRole] = useState<WorkspaceRole>(initialRoute.role);
+  const [focusedDept, setFocusedDept] = useState<DeptSection | null>(initialRoute.dept);
+  const [focusLab, setFocusLab] = useState<boolean>(initialRoute.focusLab);
   const [pendingLookupRef, setPendingLookupRef] = useState<string | null>(null);
   const [pendingLookupEventId, setPendingLookupEventId] = useState<string | null>(null);
   const [pendingBundleJson, setPendingBundleJson] = useState<string | null>(null);
@@ -43,6 +85,37 @@ export const App: React.FC = () => {
     isConnected,
     reportFetchFailure,
   } = useLogConnectivity();
+
+  const navigate = (tab: AppTab, dept: DeptSection | null = null, lab = false) => {
+    const nextRole: WorkspaceRole =
+      tab === "demo" ? "officer" : tab === "monitors" ? "auditor" : "citizen";
+    setActiveTab(tab);
+    setActiveRole(nextRole);
+    setFocusedDept(dept);
+    setFocusLab(lab);
+    if (typeof window !== "undefined") {
+      const targetHash = routeToHash(tab, dept, lab);
+      if (window.location.hash !== targetHash) {
+        window.location.hash = targetHash;
+      }
+      if (!lab && typeof window.scrollTo === "function") {
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      }
+    }
+  };
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const onHashChange = () => {
+      const next = parseHashRoute(window.location.hash);
+      setActiveTab(next.tab);
+      setActiveRole(next.role);
+      setFocusedDept(next.dept);
+      setFocusLab(next.focusLab);
+    };
+    window.addEventListener("hashchange", onHashChange);
+    return () => window.removeEventListener("hashchange", onHashChange);
+  }, []);
 
   useEffect(() => {
     document.documentElement.style.fontSize = `${textScale}px`;
@@ -75,18 +148,23 @@ export const App: React.FC = () => {
   }, []);
 
   const handleSelectScenario = (dept: DeptSection) => {
-    setFocusedDept(dept);
-    setActiveTab("demo");
-    if (typeof window !== "undefined" && typeof window.scrollTo === "function") {
-      window.scrollTo({ top: 0, behavior: "smooth" });
-    }
+    navigate("demo", dept, false);
   };
 
   const handleVerifyBundleFromManage = (json: string) => {
     setPendingBundleJson(json);
-    setActiveTab("verify");
-    if (typeof window !== "undefined" && typeof window.scrollTo === "function") {
-      window.scrollTo({ top: 0, behavior: "smooth" });
+    navigate("verify", null, false);
+  };
+
+  const handleWalkthrough = (target: WalkthroughTarget) => {
+    if (target === "verify") navigate("verify", null, false);
+    else if (target === "officer-revenue") navigate("demo", "revenue", false);
+    else if (target === "officer-rti") navigate("demo", "rti", false);
+    else if (target === "officer-land") navigate("demo", "land", false);
+    else if (target === "lab") navigate("monitors", null, true);
+    else if (target === "audit-limits") {
+      navigate("monitors", null, false);
+      setAboutOpen(true);
     }
   };
 
@@ -94,9 +172,12 @@ export const App: React.FC = () => {
     <>
       <AppShell
         activeTab={activeTab}
-        onSelectTab={(tab) => {
-          setActiveTab(tab);
-          if (tab !== "demo") setFocusedDept(null);
+        onSelectTab={(tab) => navigate(tab, tab === "demo" ? "revenue" : null, false)}
+        activeRole={activeRole}
+        onSelectRole={(role) => {
+          if (role === "citizen") navigate("verify", null, false);
+          else if (role === "officer") navigate("demo", focusedDept ?? "revenue", false);
+          else navigate("monitors", null, false);
         }}
         isOnline={isConnected}
         connectivity={connectivity}
@@ -133,20 +214,18 @@ export const App: React.FC = () => {
           )}
           {activeTab === "monitors" && (
             <MonitorsView
+              focusLab={focusLab}
               onInspectProof={(eventId, recordRef) => {
                 setPendingLookupEventId(eventId);
                 setPendingLookupRef(recordRef);
-                setFocusedDept(null);
-                setActiveTab("demo");
-                if (typeof window !== "undefined" && typeof window.scrollTo === "function") {
-                  window.scrollTo({ top: 0, behavior: "smooth" });
-                }
+                navigate("demo", null, false);
               }}
             />
           )}
         </div>
       </AppShell>
 
+      <JudgeWalkthrough onNavigate={handleWalkthrough} />
       <AboutLimitsModal open={aboutOpen} onClose={() => setAboutOpen(false)} />
     </>
   );

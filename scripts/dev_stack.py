@@ -78,14 +78,26 @@ OPERATOR_KEY_ID = "btl-operator:operator:v1"
 
 PWA_SECURITY_HEADERS: dict[str, str] = {
     "Content-Security-Policy": (
-        "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
+        "default-src 'self'; script-src 'self'; style-src 'self'; "
         "img-src 'self' data:; font-src 'self'; connect-src 'self'; "
         "object-src 'none'; base-uri 'self'; frame-ancestors 'none'"
     ),
     "X-Content-Type-Options": "nosniff",
     "X-Frame-Options": "DENY",
     "Referrer-Policy": "no-referrer",
+    "Permissions-Policy": (
+        "camera=(), microphone=(), geolocation=(), payment=(), interest-cohort=()"
+    ),
 }
+_HSTS_VALUE = "max-age=31536000; includeSubDomains"
+_NO_STORE_API_PREFIXES = (
+    "/api/btl/v1/",
+    "/api/rm/monitor/v1/",
+    "/api/lm/monitor/v1/",
+    "/api/rev/dept/",
+    "/api/rti/dept/",
+    "/api/land/dept/",
+)
 
 
 def find_free_port() -> int:
@@ -182,6 +194,7 @@ class ManagedServer:
             port=self.port,
             log_level="error",
             access_log=False,
+            server_header=False,
         )
         srv = uvicorn.Server(cfg)
         srv.install_signal_handlers = lambda: None  # type: ignore[method-assign]
@@ -218,18 +231,51 @@ def create_pwa_gateway_app(dist_dir: Path, proxy_map: dict[str, str]) -> FastAPI
     @app.middleware("http")
     async def _security_headers(request: Request, call_next: Callable[[Request], Any]) -> Response:
         response: Response = await call_next(request)
-        if not request.url.path.startswith("/api/"):
+        path = request.url.path
+        if not path.startswith("/api/"):
             for k, v in PWA_SECURITY_HEADERS.items():
                 response.headers[k] = v
-            if request.url.path == "/sw.js":
+            if path == "/sw.js":
                 response.headers["Cache-Control"] = "no-cache"
+        else:
+            response.headers["Permissions-Policy"] = PWA_SECURITY_HEADERS["Permissions-Policy"]
+            response.headers.setdefault("X-Content-Type-Options", "nosniff")
+            response.headers.setdefault("Referrer-Policy", "no-referrer")
+            if path.startswith(_NO_STORE_API_PREFIXES):
+                response.headers["Cache-Control"] = "no-store"
+        xfp = request.headers.get("x-forwarded-proto", "").split(",", 1)[0].strip().lower()
+        if request.url.scheme == "https" or xfp == "https":
+            response.headers["Strict-Transport-Security"] = _HSTS_VALUE
+        # Always strip duplicated/leaky server headers at the gateway edge.
+        if "server" in response.headers:
+            del response.headers["server"]
         return response
+
+    @app.api_route(
+        "/dept-export/{subpath:path}",
+        methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    )
+    async def _block_direct_dept_export(subpath: str) -> Response:
+        del subpath
+        return Response(
+            content='{"error_code":"FORBIDDEN","message":"Export endpoint blocked at gateway."}',
+            status_code=403,
+            media_type="application/json",
+            headers={"Cache-Control": "no-store"},
+        )
 
     @app.api_route(
         "/api/{prefix}/{subpath:path}",
         methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     )
     async def _proxy(prefix: str, subpath: str, request: Request) -> Response:
+        if subpath.lstrip("/").startswith("dept-export"):
+            return Response(
+                content='{"error_code":"FORBIDDEN","message":"Export endpoint blocked at gateway."}',
+                status_code=403,
+                media_type="application/json",
+                headers={"Cache-Control": "no-store"},
+            )
         target_base = proxy_map.get(prefix)
         if target_base is None:
             return Response(content='{"error_code":"NOT_FOUND"}', status_code=404)
@@ -258,7 +304,14 @@ def create_pwa_gateway_app(dist_dir: Path, proxy_map: dict[str, str]) -> FastAPI
                 status_code=502,
                 media_type="application/json",
             )
-        hop_headers = {"content-encoding", "transfer-encoding", "connection", "content-length"}
+        hop_headers = {
+            "content-encoding",
+            "transfer-encoding",
+            "connection",
+            "content-length",
+            "server",
+            "date",
+        }
         resp_headers = {k: v for k, v in up.headers.items() if k.lower() not in hop_headers}
         return Response(content=up.content, status_code=up.status_code, headers=resp_headers)
 

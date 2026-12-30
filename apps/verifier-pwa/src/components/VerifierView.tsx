@@ -353,10 +353,12 @@ export const VerifierView: React.FC<VerifierViewProps> = ({
                 >
                   <input
                     ref={fileInputRef}
+                    id="bundle-file-input"
+                    name="bundle_file"
                     type="file"
                     accept=".json,application/json"
                     className="sr-only"
-                    aria-label="Upload certificate proof bundle JSON file"
+                    aria-label={t.ariaUploadBundle}
                     onChange={(e) => {
                       const file = e.target.files?.[0];
                       if (file) void handleFile(file);
@@ -429,8 +431,13 @@ export const VerifierView: React.FC<VerifierViewProps> = ({
                   </div>
 
                   <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                    <label className="flex cursor-pointer items-center gap-1.5 font-medium text-[#92400E]">
+                    <label
+                      htmlFor="simulate-stale-checkbox"
+                      className="flex cursor-pointer items-center gap-1.5 font-medium text-[#92400E]"
+                    >
                       <input
+                        id="simulate-stale-checkbox"
+                        name="simulate_stale"
                         type="checkbox"
                         checked={simulateStale}
                         onChange={(e) => setSimulateStale(e.target.checked)}
@@ -467,10 +474,11 @@ export const VerifierView: React.FC<VerifierViewProps> = ({
                       <input
                         ref={docInputRef}
                         id="attached-record-doc-input"
+                        name="attached_record_doc"
                         type="file"
                         accept=".json,application/json,.txt,.pdf,application/octet-stream"
                         className="sr-only"
-                        aria-label="Attach Record File (Optional) to Recompute Digest"
+                        aria-label={t.ariaAttachDoc}
                         onChange={(e) => {
                           const file = e.target.files?.[0];
                           if (file) void handleAttachDoc(file);
@@ -547,8 +555,12 @@ export const VerifierView: React.FC<VerifierViewProps> = ({
                           {t.pasteJsonLabel}
                         </label>
                         <div className="flex items-center gap-2">
-                          <span className="text-[#4A6178]">{t.trustKeysetLabel}</span>
+                          <label htmlFor="trust-keyset-select" className="text-[#4A6178]">
+                            {t.trustKeysetLabel}
+                          </label>
                           <select
+                            id="trust-keyset-select"
+                            name="trust_keyset"
                             aria-label="Pinned keyset selection"
                             value={keysetMode}
                             onChange={(e) => setKeysetMode(e.target.value as KeysetMode)}
@@ -562,6 +574,7 @@ export const VerifierView: React.FC<VerifierViewProps> = ({
 
                       <textarea
                         id="bundle-json-input"
+                        name="bundle_json"
                         value={bundleText}
                         onChange={(e) => {
                           setBundleText(e.target.value);
@@ -666,7 +679,65 @@ export const VerifierView: React.FC<VerifierViewProps> = ({
         </section>
       )}
 
-      {/* 3. Asymmetric Civic Bento Grid (Scannable Overview!) */}
+      {/* 3. Above-the-Fold "Without BTL vs. With BTL" Executive Comparison */}
+      <section
+        data-testid="why-btl-comparison"
+        className="mx-auto max-w-6xl px-4 pt-10 md:pt-12"
+      >
+        <div className="btl-card overflow-hidden">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#D6E0EB] bg-[#F7F9FC] px-6 py-4">
+            <div>
+              <h2 className="text-lg font-bold tracking-tight text-[#0F2942]">
+                Without BTL vs. With BTL
+              </h2>
+              <p className="mt-0.5 text-xs text-[#4A6178]">
+                Why DigiLocker, PKI signatures, or QR codes alone do not catch insider edits,
+                deletions, or split-view logs.
+              </p>
+            </div>
+            <span className="rounded-full border border-[#0E7A5F]/25 bg-[#E6F4F0] px-3 py-1 text-[11px] font-semibold text-[#0B5D48]">
+              No central PII · No blockchain / tokens · Outbox adapter
+            </span>
+          </div>
+
+          <div className="grid divide-y divide-[#D6E0EB] md:grid-cols-2 md:divide-x md:divide-y-0">
+            <div className="bg-[#FEE2E2]/25 p-5">
+              <div className="mb-3 inline-flex rounded-full bg-[#FEE2E2] px-2.5 py-0.5 text-[11px] font-bold text-[#991B1B]">
+                Without BTL (Typical Portal DB)
+              </div>
+              <ul className="space-y-2 text-xs leading-relaxed text-[#334E68]">
+                <li><strong className="text-[#991B1B]">1. Silent DB edit:</strong> Privileged row update leaves no visible history.</li>
+                <li><strong className="text-[#991B1B]">2. Deleted RTI reply:</strong> Missing row disappears with no receipt proving acceptance.</li>
+                <li><strong className="text-[#991B1B]">3. Backdated record:</strong> Timestamp rewritten quietly inside the database.</li>
+                <li><strong className="text-[#991B1B]">4. Unilateral 1-key issue:</strong> Single compromised officer account can issue records.</li>
+                <li><strong className="text-[#991B1B]">5. Operator split-view fork:</strong> Different histories shown to different auditors.</li>
+              </ul>
+            </div>
+
+            <div className="bg-[#E6F4F0]/30 p-5">
+              <div className="mb-3 inline-flex rounded-full bg-[#E6F4F0] px-2.5 py-0.5 text-[11px] font-bold text-[#0B5D48]">
+                With BTL (Non-Invasive Overlay)
+              </div>
+              <ul className="space-y-2 text-xs leading-relaxed text-[#0F2942]">
+                <li><strong className="text-[#0B5D48]">1. Silent DB edit:</strong> COMP-09 flags <code className="font-mono">tampered</code> commitment mismatch.</li>
+                <li><strong className="text-[#0B5D48]">2. Deleted RTI reply:</strong> Signed receipt &amp; log entry prove deletion immediately.</li>
+                <li><strong className="text-[#0B5D48]">3. Backdated record:</strong> <code className="font-mono">NORMAL &gt;24h</code> rejected (HTTP 422); <code className="font-mono">BACKFILL</code> badged amber.</li>
+                <li><strong className="text-[#0B5D48]">4. Unilateral 1-key issue:</strong> Dual-key Ed25519 enforcement rejects 1-key writes (HTTP 422).</li>
+                <li><strong className="text-[#0B5D48]">5. Operator split-view fork:</strong> 2-of-3 honest witnesses refuse non-extending roots (HTTP 409).</li>
+              </ul>
+            </div>
+          </div>
+
+          <div className="border-t border-[#D6E0EB] bg-white px-6 py-2.5 text-[11px] text-[#4A6178]">
+            Runs as a non-invasive outbox adapter alongside <strong className="text-[#0F2942]">DigiLocker</strong>,{" "}
+            <strong className="text-[#0F2942]">API Setu</strong>, and{" "}
+            <strong className="text-[#0F2942]">DILRMP 3.0</strong> — storing only sealed commitments,
+            with zero central PII and zero blockchain or tokens.
+          </div>
+        </div>
+      </section>
+
+      {/* 4. Asymmetric Civic Bento Grid (Scannable Overview!) */}
       <section className="mx-auto max-w-6xl px-4 py-12 md:py-16">
         <div className="grid grid-cols-1 gap-4 md:grid-cols-12 md:gap-5">
           {/* Tile A: Large Dark Navy Anchor */}

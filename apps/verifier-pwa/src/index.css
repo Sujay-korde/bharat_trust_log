@@ -21,8 +21,8 @@
   --color-civic-crimson: #B91C1C;
   --color-civic-crimson-text: #991B1B;
   --color-civic-crimson-soft: #FEE2E2;
-  --font-sans: Roboto, "Noto Sans", system-ui, -apple-system, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
-  --font-heading: "Noto Sans", Roboto, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-sans: system-ui, -apple-system, "Segoe UI", "Nirmala UI", "Mangal", Arial, sans-serif;
+  --font-heading: system-ui, -apple-system, "Segoe UI", "Nirmala UI", "Mangal", Arial, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
 }
 
@@ -370,6 +370,18 @@ textarea:focus-visible {
 
 .btl-reveal {
   animation: btlFadeSlideIn 0.28s var(--btl-ease) both;
+}
+
+/* Hero walkthrough SVG beat transitions (avoids inline style attributes) */
+.btl-beat {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.28s var(--btl-ease);
+}
+
+.btl-beat-active {
+  opacity: 1;
+  pointer-events: auto;
 }
 
 /* Global reduced-motion compliance */

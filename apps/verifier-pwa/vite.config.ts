@@ -13,7 +13,15 @@ function btlOfflineSwPlugin(): Plugin {
     name: "btl-offline-sw",
     apply: "build",
     generateBundle(_options, bundle) {
-      const assets = new Set<string>(["/", "/index.html", "/manifest.webmanifest"]);
+      const assets = new Set<string>([
+        "/",
+        "/index.html",
+        "/manifest.webmanifest",
+        "/icon.svg",
+        "/assets/revenue-cert.svg",
+        "/assets/rti-folder.svg",
+        "/assets/land-parcel.svg",
+      ]);
       for (const fileName of Object.keys(bundle)) {
         if (!fileName.endsWith(".map") && fileName !== "sw.js") {
           assets.add("/" + fileName);
@@ -112,10 +120,12 @@ const LOCAL_PROXIES = {
 
 const STRICT_SECURITY_HEADERS = {
   "Content-Security-Policy":
-    "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'",
+    "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'",
   "X-Content-Type-Options": "nosniff",
   "X-Frame-Options": "DENY",
   "Referrer-Policy": "no-referrer",
+  "Permissions-Policy":
+    "camera=(), microphone=(), geolocation=(), payment=(), interest-cohort=()",
 };
 
 const pinnedKeysOverride = process.env.BTL_PINNED_KEYS_OVERRIDE;

@@ -253,7 +253,7 @@ describe("Offline-First Verifier UI (TEST-05, TEST-10, FS-12 & Redesign)", () =>
     const dialog = screen.getByRole("dialog", { name: /About & Honest Limits/i });
     fireEvent.click(within(dialog).getByRole("button", { name: /Reference Footnote/i }));
     for (const code of ["A02", "T14", "T15", "T17", "T18"]) {
-      expect(within(dialog).getByText(new RegExp(code))).toBeInTheDocument();
+      expect(within(dialog).getAllByText(new RegExp(code)).length).toBeGreaterThan(0);
     }
   });
 

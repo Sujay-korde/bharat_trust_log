@@ -268,16 +268,24 @@ def _assert_no_secrets(payload: Any) -> None:
     assert "hmac_secret" not in text
 
 
+def _session_headers(base_url: str, role: str = "officer") -> dict[str, str]:
+    r = httpx.post(f"{base_url}/dept/demo-session", json={"role": role}, timeout=5.0)
+    assert r.status_code == 200, r.text
+    return {"Authorization": f"Bearer {r.json()['token']}"}
+
+
 def test_revenue_full_linked_lifecycle_and_dispute_resolve(tmp_path: Path) -> None:
     """Issue -> Correct -> Revoke -> Reinstate + Dispute Raise & 2-key Resolve via HTTP."""
     stack = _Phase2Stack(tmp_path)
     stack.start()
     try:
         base = stack.depts["tb1-rev"].url
+        hdrs = _session_headers(base, "officer")
 
         # Issue (v1)
         r_iss = httpx.post(
             f"{base}/dept/records/issue",
+            headers=hdrs,
             json={
                 "record_type": "income_certificate",
                 "mock_inbox_handle": "citizen-p2-01",
@@ -295,6 +303,7 @@ def test_revenue_full_linked_lifecycle_and_dispute_resolve(tmp_path: Path) -> No
         # Correct (v2)
         r_cor = httpx.post(
             f"{base}/dept/records/correct",
+            headers=hdrs,
             json={
                 "record_ref": ref,
                 "synthetic_claims": {"band": "SYNTH_B"},
@@ -308,6 +317,7 @@ def test_revenue_full_linked_lifecycle_and_dispute_resolve(tmp_path: Path) -> No
         # Revoke
         r_rev = httpx.post(
             f"{base}/dept/records/revoke",
+            headers=hdrs,
             json={
                 "record_ref": ref,
                 "revocation_reason_code": "ISSUED_IN_ERROR",
@@ -321,6 +331,7 @@ def test_revenue_full_linked_lifecycle_and_dispute_resolve(tmp_path: Path) -> No
         # Reinstate
         r_rst = httpx.post(
             f"{base}/dept/records/reinstate",
+            headers=hdrs,
             json={
                 "record_ref": ref,
                 "reinstatement_reason_code": "APPEAL_ALLOWED",
@@ -334,6 +345,7 @@ def test_revenue_full_linked_lifecycle_and_dispute_resolve(tmp_path: Path) -> No
         # Citizen dispute -> non-mutating
         r_disp = httpx.post(
             f"{base}/dept/disputes/submit",
+            headers=hdrs,
             json={
                 "record_ref": ref,
                 "target_event_id": evt_v1,
@@ -347,6 +359,7 @@ def test_revenue_full_linked_lifecycle_and_dispute_resolve(tmp_path: Path) -> No
         # 2-key Dispute Resolve
         r_dres = httpx.post(
             f"{base}/dept/disputes/resolve",
+            headers=hdrs,
             json={
                 "record_ref": ref,
                 "dispute_id": disp["dispute_id"],
@@ -377,11 +390,13 @@ def test_rti_full_workflow_and_zero_text_in_tb2(tmp_path: Path) -> None:
     stack.start()
     try:
         base = stack.depts["tb1-rti"].url
+        hdrs = _session_headers(base, "officer")
         secret_req_text = "CONFIDENTIAL_SYNTH_RTI_QUESTION_XYZ_987"
         secret_rep_text = "CONFIDENTIAL_SYNTH_RTI_REPLY_ABC_654"
 
         r_rcv = httpx.post(
             f"{base}/dept/rti/receive",
+            headers=hdrs,
             json={
                 "mock_inbox_handle": "rti-citizen-p2",
                 "office_code": "RTI_MH_01",
@@ -396,6 +411,7 @@ def test_rti_full_workflow_and_zero_text_in_tb2(tmp_path: Path) -> None:
 
         r_asg = httpx.post(
             f"{base}/dept/rti/assign",
+            headers=hdrs,
             json={"record_ref": ref, "cpio_office_code": "CPIO_MH_01", "sync_submit": True},
             timeout=5.0,
         )
@@ -403,6 +419,7 @@ def test_rti_full_workflow_and_zero_text_in_tb2(tmp_path: Path) -> None:
 
         r_xfr = httpx.post(
             f"{base}/dept/rti/transfer",
+            headers=hdrs,
             json={"record_ref": ref, "target_authority_code": "DEPT_MH_02", "sync_submit": True},
             timeout=5.0,
         )
@@ -410,6 +427,7 @@ def test_rti_full_workflow_and_zero_text_in_tb2(tmp_path: Path) -> None:
 
         r_asg2 = httpx.post(
             f"{base}/dept/rti/assign",
+            headers=hdrs,
             json={"record_ref": ref, "cpio_office_code": "CPIO_MH_02", "sync_submit": True},
             timeout=5.0,
         )
@@ -417,6 +435,7 @@ def test_rti_full_workflow_and_zero_text_in_tb2(tmp_path: Path) -> None:
 
         r_rsp = httpx.post(
             f"{base}/dept/rti/respond",
+            headers=hdrs,
             json={
                 "record_ref": ref,
                 "synthetic_reply": {"reply": secret_rep_text},
@@ -428,6 +447,7 @@ def test_rti_full_workflow_and_zero_text_in_tb2(tmp_path: Path) -> None:
 
         r_sup = httpx.post(
             f"{base}/dept/rti/supplement",
+            headers=hdrs,
             json={
                 "record_ref": ref,
                 "response_version": 2,
@@ -440,6 +460,7 @@ def test_rti_full_workflow_and_zero_text_in_tb2(tmp_path: Path) -> None:
 
         r_apl = httpx.post(
             f"{base}/dept/rti/appeal",
+            headers=hdrs,
             json={"record_ref": ref, "appeal_basis_code": "RESPONSE", "sync_submit": True},
             timeout=5.0,
         )
@@ -447,6 +468,7 @@ def test_rti_full_workflow_and_zero_text_in_tb2(tmp_path: Path) -> None:
 
         r_dec = httpx.post(
             f"{base}/dept/rti/appeal/decide",
+            headers=hdrs,
             json={"record_ref": ref, "outcome_code": "ALLOWED", "sync_submit": True},
             timeout=5.0,
         )
@@ -458,8 +480,10 @@ def test_rti_full_workflow_and_zero_text_in_tb2(tmp_path: Path) -> None:
         assert secret_rep_text.encode("utf-8") not in db_bytes
 
         # Cross-domain guard: RTI routes reject on Revenue service
+        rev_hdrs = _session_headers(stack.depts["tb1-rev"].url, "officer")
         r_wrong = httpx.post(
             f"{stack.depts['tb1-rev'].url}/dept/rti/receive",
+            headers=rev_hdrs,
             json={"mock_inbox_handle": "x", "office_code": "RTI_MH_01"},
             timeout=5.0,
         )
@@ -475,11 +499,13 @@ def test_land_workflow_and_real_409_negative_preconditions(tmp_path: Path) -> No
     stack.start()
     try:
         base = stack.depts["tb1-land"].url
+        hdrs = _session_headers(base, "officer")
         parcel = "SYNTH-SURVEY-P2-777/A"
 
         # Chain 1: Register -> Initiate
         r_reg = httpx.post(
             f"{base}/dept/land/register",
+            headers=hdrs,
             json={
                 "mock_inbox_handle": "land-p2-01",
                 "parcel_raw": parcel,
@@ -493,6 +519,7 @@ def test_land_workflow_and_real_409_negative_preconditions(tmp_path: Path) -> No
 
         r_ini = httpx.post(
             f"{base}/dept/land/initiate",
+            headers=hdrs,
             json={"record_ref": lref1, "tehsil_code": "TEH_MH_01", "sync_submit": True},
             timeout=5.0,
         )
@@ -501,6 +528,7 @@ def test_land_workflow_and_real_409_negative_preconditions(tmp_path: Path) -> No
         # NEGATIVE 1: Try certifying BEFORE notice issued/served -> real HTTP 409!
         r_early = httpx.post(
             f"{base}/dept/land/certify",
+            headers=hdrs,
             json={"record_ref": lref1, "sync_submit": True},
             timeout=5.0,
         )
@@ -511,6 +539,7 @@ def test_land_workflow_and_real_409_negative_preconditions(tmp_path: Path) -> No
         assert (
             httpx.post(
                 f"{base}/dept/land/notice/issue",
+                headers=hdrs,
                 json={"record_ref": lref1, "sync_submit": True},
                 timeout=5.0,
             ).status_code
@@ -519,6 +548,7 @@ def test_land_workflow_and_real_409_negative_preconditions(tmp_path: Path) -> No
         assert (
             httpx.post(
                 f"{base}/dept/land/notice/serve",
+                headers=hdrs,
                 json={"record_ref": lref1, "sync_submit": True},
                 timeout=5.0,
             ).status_code
@@ -527,6 +557,7 @@ def test_land_workflow_and_real_409_negative_preconditions(tmp_path: Path) -> No
         assert (
             httpx.post(
                 f"{base}/dept/land/certify",
+                headers=hdrs,
                 json={"record_ref": lref1, "sync_submit": True},
                 timeout=5.0,
             ).status_code
@@ -534,6 +565,7 @@ def test_land_workflow_and_real_409_negative_preconditions(tmp_path: Path) -> No
         )
         r_ror1 = httpx.post(
             f"{base}/dept/land/ror",
+            headers=hdrs,
             json={"record_ref": lref1, "parcel_raw": parcel, "sync_submit": True},
             timeout=5.0,
         )
@@ -542,6 +574,7 @@ def test_land_workflow_and_real_409_negative_preconditions(tmp_path: Path) -> No
         # NEGATIVE 2: Duplicate active parcel HMAC uniqueness tag -> real HTTP 409!
         r_reg2 = httpx.post(
             f"{base}/dept/land/register",
+            headers=hdrs,
             json={
                 "mock_inbox_handle": "land-p2-02",
                 "parcel_raw": parcel,
@@ -557,11 +590,12 @@ def test_land_workflow_and_real_409_negative_preconditions(tmp_path: Path) -> No
             ("notice/serve", {"record_ref": lref2, "sync_submit": True}),
             ("certify", {"record_ref": lref2, "sync_submit": True}),
         ):
-            r = httpx.post(f"{base}/dept/land/{ep}", json=body, timeout=5.0)
+            r = httpx.post(f"{base}/dept/land/{ep}", headers=hdrs, json=body, timeout=5.0)
             assert r.status_code in {200, 202}, f"{ep}: {r.text}"
 
         r_dup = httpx.post(
             f"{base}/dept/land/ror",
+            headers=hdrs,
             json={"record_ref": lref2, "parcel_raw": parcel, "sync_submit": True},
             timeout=5.0,
         )
@@ -580,11 +614,16 @@ def test_attack_lab_disabled_by_default(tmp_path: Path) -> None:
     stack.start()
     try:
         base = stack.depts["tb1-rev"].url
-        r_status = httpx.get(f"{base}/dept/attack-lab/status", timeout=5.0)
+        hdrs = _session_headers(base, "auditor")
+        r_status = httpx.get(f"{base}/dept/attack-lab/status", headers=hdrs, timeout=5.0)
         assert r_status.status_code == 403
         assert r_status.json()["error_code"] == "ATTACK_LAB_DISABLED"
 
-        r_run = httpx.post(f"{base}/dept/attack-lab/drills/single_key_forgery", timeout=5.0)
+        r_run = httpx.post(
+            f"{base}/dept/attack-lab/drills/single_key_forgery",
+            headers=hdrs,
+            timeout=5.0,
+        )
         assert r_run.status_code == 403
         assert r_run.json()["error_code"] == "ATTACK_LAB_DISABLED"
     finally:
@@ -597,7 +636,8 @@ def test_attack_lab_all_7_drills_real_proofs_no_secrets(tmp_path: Path) -> None:
     stack.start()
     try:
         base = stack.depts["tb1-rev"].url
-        r_status = httpx.get(f"{base}/dept/attack-lab/status", timeout=5.0)
+        hdrs = _session_headers(base, "auditor")
+        r_status = httpx.get(f"{base}/dept/attack-lab/status", headers=hdrs, timeout=5.0)
         assert r_status.status_code == 200
         status = r_status.json()
         assert status["enabled"] is True
@@ -613,7 +653,11 @@ def test_attack_lab_all_7_drills_real_proofs_no_secrets(tmp_path: Path) -> None:
             "revoked_issuer_key": (403, "KEY_REVOKED"),
         }
         for drill_id, (exp_http, exp_token) in expected.items():
-            resp = httpx.post(f"{base}/dept/attack-lab/drills/{drill_id}", timeout=30.0)
+            resp = httpx.post(
+                f"{base}/dept/attack-lab/drills/{drill_id}",
+                headers=hdrs,
+                timeout=30.0,
+            )
             assert resp.status_code == 200, f"{drill_id}: {resp.text}"
             body = resp.json()
             _assert_no_secrets(body)

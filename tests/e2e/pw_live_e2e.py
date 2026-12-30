@@ -55,9 +55,16 @@ CHROME_EXE = Path(r"C:\Program Files\Google\Chrome\Application\chrome.exe")
 
 
 def _wait_for_bundle(rev_url: str, event_id: str, timeout_sec: float = 30.0) -> dict[str, object]:
+    tok = httpx.post(f"{rev_url}/dept/demo-session", json={"role": "officer"}, timeout=5.0).json()[
+        "token"
+    ]
     deadline = time.monotonic() + timeout_sec
     while time.monotonic() < deadline:
-        r = httpx.get(f"{rev_url}/dept/bundles/{event_id}", timeout=5.0)
+        r = httpx.get(
+            f"{rev_url}/dept/bundles/{event_id}",
+            headers={"Authorization": f"Bearer {tok}"},
+            timeout=5.0,
+        )
         if r.status_code == 200:
             return r.json()  # type: ignore[no-any-return]
         time.sleep(0.5)

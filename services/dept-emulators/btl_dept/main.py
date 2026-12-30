@@ -20,6 +20,7 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from btl_dept.adapter import OutboxAdapter
 from btl_dept.config import DeptSettings, load_dept_settings_from_env
+from btl_dept.demo_session import DemoSessionStore
 from btl_dept.errors import DeptError
 from btl_dept.routes import router as dept_router
 from btl_dept.store import DeptStore, init_dept_db
@@ -27,6 +28,10 @@ from btl_dept.workflows import DeptWorkflowService
 
 _SAFE_REQUEST_ID_RE: Final[re.Pattern[str]] = re.compile(r"^[A-Za-z0-9._-]{1,64}$")
 _CSP_HEADER: Final[bytes] = b"default-src 'none'; connect-src 'self'; frame-ancestors 'none'"
+_PERMISSIONS_POLICY: Final[bytes] = (
+    b"camera=(), microphone=(), geolocation=(), payment=(), interest-cohort=()"
+)
+_HSTS_HEADER: Final[bytes] = b"max-age=31536000; includeSubDomains"
 
 
 def _sanitize_request_id(raw: str | None) -> str:
@@ -46,10 +51,15 @@ class _HeadersMiddleware:
             return
         headers = list(scope.get("headers") or [])
         raw_rid = None
+        is_https = str(scope.get("scheme", "")).lower() == "https"
         for k, v in headers:
-            if k.lower() == b"x-request-id":
+            lk = k.lower()
+            if lk == b"x-request-id":
                 raw_rid = v.decode("latin-1", errors="ignore")
-                break
+            elif lk == b"x-forwarded-proto":
+                is_https = is_https or (
+                    v.decode("latin-1", errors="ignore").split(",", 1)[0].strip().lower() == "https"
+                )
         rid = _sanitize_request_id(raw_rid)
         scope.setdefault("state", {})["request_id"] = rid
         rid_b = rid.encode("ascii")
@@ -64,6 +74,9 @@ class _HeadersMiddleware:
                         b"x-request-id",
                         b"x-content-type-options",
                         b"content-security-policy",
+                        b"referrer-policy",
+                        b"permissions-policy",
+                        b"strict-transport-security",
                         b"cache-control",
                     }
                 ]
@@ -72,9 +85,13 @@ class _HeadersMiddleware:
                         (b"x-request-id", rid_b),
                         (b"x-content-type-options", b"nosniff"),
                         (b"content-security-policy", _CSP_HEADER),
+                        (b"referrer-policy", b"no-referrer"),
+                        (b"permissions-policy", _PERMISSIONS_POLICY),
                         (b"cache-control", b"no-store"),
                     ]
                 )
+                if is_https:
+                    out.append((b"strict-transport-security", _HSTS_HEADER))
                 message = {**message, "headers": out}
             await send(message)
 
@@ -146,6 +163,7 @@ def create_dept_app(
     app.state.store = None
     app.state.adapter = None
     app.state.workflow = None
+    app.state.demo_sessions = DemoSessionStore()
     app.add_middleware(_HeadersMiddleware)
 
     async def _handle_dept_error(request: Request, exc: Exception) -> JSONResponse:

@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { useI18n } from "../i18n/I18nContext";
+import { demoFetch, type DeptProxyPrefix } from "../lib/demoSession";
 
 export type DeptSection = "revenue" | "rti" | "land";
 type FilterKey = "all" | DeptSection | "lookup";
@@ -85,11 +86,47 @@ async function postDeptJson(
   url: string,
   body: Record<string, unknown>
 ): Promise<{ ok: boolean; status: number; data: Record<string, unknown> }> {
-  const res = await fetch(url, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-  });
+  let res: Response;
+  if (url.startsWith("/api/rev/")) {
+    res = await demoFetch(
+      "/api/rev",
+      url.slice("/api/rev".length),
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      },
+      "officer"
+    );
+  } else if (url.startsWith("/api/rti/")) {
+    res = await demoFetch(
+      "/api/rti",
+      url.slice("/api/rti".length),
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      },
+      "officer"
+    );
+  } else if (url.startsWith("/api/land/")) {
+    res = await demoFetch(
+      "/api/land",
+      url.slice("/api/land".length),
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      },
+      "officer"
+    );
+  } else {
+    res = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+  }
   let data: Record<string, unknown> = {};
   try {
     data = (await res.json()) as Record<string, unknown>;
@@ -245,9 +282,15 @@ export const DemoConsoleView: React.FC<DemoConsoleViewProps> = ({
     setLookupEventId(clean);
     setLookupTab("bundle");
     setTabState("bundle", { loading: true, err: null, isBundle: false });
-    const prefix = dept === "rti" ? "/api/rti" : dept === "land" ? "/api/land" : "/api/rev";
+    const prefix: DeptProxyPrefix =
+      dept === "rti" ? "/api/rti" : dept === "land" ? "/api/land" : "/api/rev";
     try {
-      const res = await fetch(`${prefix}/dept/bundles/${encodeURIComponent(clean)}`);
+      const res = await demoFetch(
+        prefix,
+        `/dept/bundles/${encodeURIComponent(clean)}`,
+        { method: "GET" },
+        "officer"
+      );
       const json = (await res.json()) as Record<string, unknown>;
       if (!res.ok) throw new Error(`HTTP ${res.status}: ${String(json.error_code ?? JSON.stringify(json))}`);
       const isBundle = Array.isArray(json.type) && json.type.includes("BtlProofBundle");
@@ -345,7 +388,12 @@ export const DemoConsoleView: React.FC<DemoConsoleViewProps> = ({
   const handleLoadInbox = async () => {
     setInboxErr(null);
     try {
-      const res = await fetch(`/api/rev/dept/inbox/${encodeURIComponent(inboxHandle)}`);
+      const res = await demoFetch(
+        "/api/rev",
+        `/dept/inbox/${encodeURIComponent(inboxHandle)}`,
+        { method: "GET" },
+        "officer"
+      );
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const json = (await res.json()) as { messages: InboxMessage[] };
       setInboxMsgs(json.messages ?? []);
@@ -731,9 +779,11 @@ export const DemoConsoleView: React.FC<DemoConsoleViewProps> = ({
               <div className="space-y-4 rounded-xl border border-[#D6E0EB] bg-[#F7F9FC] p-5">
                 <h3 className="text-sm font-bold text-[#0F2942]">{t.newCertHeading}</h3>
                 <div className="grid gap-3 sm:grid-cols-2">
-                  <label className="text-xs font-medium text-[#334E68]">
+                  <label htmlFor="rev-record-type" className="text-xs font-medium text-[#334E68]">
                     {t.labelRecordType}
                     <select
+                      id="rev-record-type"
+                      name="rev_record_type"
                       value={recordType}
                       onChange={(e) => setRecordType(e.target.value)}
                       className="focus-ring mt-1 w-full rounded-lg border border-[#B6C6D8] bg-white px-2.5 py-2 text-xs text-[#0F2942]"
@@ -743,9 +793,11 @@ export const DemoConsoleView: React.FC<DemoConsoleViewProps> = ({
                       <option value="caste_certificate">{t.optCaste}</option>
                     </select>
                   </label>
-                  <label className="text-xs font-medium text-[#334E68]">
+                  <label htmlFor="rev-sub-class" className="text-xs font-medium text-[#334E68]">
                     {t.labelTiming}
                     <select
+                      id="rev-sub-class"
+                      name="rev_sub_class"
                       value={subClass}
                       onChange={(e) => setSubClass(e.target.value)}
                       className="focus-ring mt-1 w-full rounded-lg border border-[#B6C6D8] bg-white px-2.5 py-2 text-xs text-[#0F2942]"
@@ -755,17 +807,21 @@ export const DemoConsoleView: React.FC<DemoConsoleViewProps> = ({
                       <option value="BACKFILL">{t.optBackfill}</option>
                     </select>
                   </label>
-                  <label className="text-xs font-medium text-[#334E68]">
+                  <label htmlFor="rev-inbox-handle" className="text-xs font-medium text-[#334E68]">
                     {t.labelInboxHandle}
                     <input
+                      id="rev-inbox-handle"
+                      name="rev_inbox_handle"
                       value={inboxHandle}
                       onChange={(e) => setInboxHandle(e.target.value)}
                       className="focus-ring mt-1 w-full rounded-lg border border-[#B6C6D8] bg-white px-2.5 py-2 font-mono text-xs text-[#0F2942]"
                     />
                   </label>
-                  <label className="text-xs font-medium text-[#334E68]">
+                  <label htmlFor="rev-synth-band" className="text-xs font-medium text-[#334E68]">
                     {t.labelSynthBand}
                     <input
+                      id="rev-synth-band"
+                      name="rev_synth_band"
                       value={band}
                       onChange={(e) => setBand(e.target.value)}
                       className="focus-ring mt-1 w-full rounded-lg border border-[#B6C6D8] bg-white px-2.5 py-2 font-mono text-xs text-[#0F2942]"
@@ -915,27 +971,33 @@ export const DemoConsoleView: React.FC<DemoConsoleViewProps> = ({
                   Bound to the record&apos;s ephemeral <code className="font-mono">holder_pubkey_sha256</code>.
                   Displays beside the record without mutating record state.
                 </p>
-                <label className="block text-xs font-medium text-[#334E68]">
+                <label htmlFor="disp-record-ref" className="block text-xs font-medium text-[#334E68]">
                   {t.labelRecordRef}
                   <input
+                    id="disp-record-ref"
+                    name="disp_record_ref"
                     value={dispRef}
                     onChange={(e) => setDispRef(e.target.value)}
                     placeholder="urn:btl:cert:..."
                     className="focus-ring mt-1 w-full rounded-lg border border-[#B6C6D8] bg-white px-2.5 py-2 font-mono text-xs text-[#0F2942]"
                   />
                 </label>
-                <label className="block text-xs font-medium text-[#334E68]">
+                <label htmlFor="disp-target-event" className="block text-xs font-medium text-[#334E68]">
                   {t.labelTargetEvent}
                   <input
+                    id="disp-target-event"
+                    name="disp_target_event"
                     value={dispEventId}
                     onChange={(e) => setDispEventId(e.target.value)}
                     placeholder="evt-..."
                     className="focus-ring mt-1 w-full rounded-lg border border-[#B6C6D8] bg-white px-2.5 py-2 font-mono text-xs text-[#0F2942]"
                   />
                 </label>
-                <label className="block text-xs font-medium text-[#334E68]">
+                <label htmlFor="disp-reason-code" className="block text-xs font-medium text-[#334E68]">
                   {t.labelReasonCode}
                   <select
+                    id="disp-reason-code"
+                    name="disp_reason_code"
                     value={dispReason}
                     onChange={(e) => setDispReason(e.target.value)}
                     className="focus-ring mt-1 w-full rounded-lg border border-[#B6C6D8] bg-white px-2.5 py-2 text-xs text-[#0F2942]"
@@ -1036,25 +1098,31 @@ export const DemoConsoleView: React.FC<DemoConsoleViewProps> = ({
             </div>
 
             <div className="mt-5 grid gap-4 md:grid-cols-3">
-              <label className="text-xs font-medium text-[#334E68]">
+              <label htmlFor="rti-inbox-handle" className="text-xs font-medium text-[#334E68]">
                 Citizen Inbox Handle
                 <input
+                  id="rti-inbox-handle"
+                  name="rti_inbox_handle"
                   value={rtiHandle}
                   onChange={(e) => setRtiHandle(e.target.value)}
                   className="focus-ring mt-1 w-full rounded-lg border border-[#B6C6D8] bg-[#F7F9FC] px-2.5 py-2 font-mono text-xs text-[#0F2942]"
                 />
               </label>
-              <label className="text-xs font-medium text-[#334E68]">
+              <label htmlFor="rti-request-text" className="text-xs font-medium text-[#334E68]">
                 Local Request Text (stays in TB-1)
                 <input
+                  id="rti-request-text"
+                  name="rti_request_text"
                   value={rtiRequestText}
                   onChange={(e) => setRtiRequestText(e.target.value)}
                   className="focus-ring mt-1 w-full rounded-lg border border-[#B6C6D8] bg-[#F7F9FC] px-2.5 py-2 font-mono text-xs text-[#0F2942]"
                 />
               </label>
-              <label className="text-xs font-medium text-[#334E68]">
+              <label htmlFor="rti-reply-text" className="text-xs font-medium text-[#334E68]">
                 Local Reply Text (stays in TB-1)
                 <input
+                  id="rti-reply-text"
+                  name="rti_reply_text"
                   value={rtiReplyText}
                   onChange={(e) => setRtiReplyText(e.target.value)}
                   className="focus-ring mt-1 w-full rounded-lg border border-[#B6C6D8] bg-[#F7F9FC] px-2.5 py-2 font-mono text-xs text-[#0F2942]"
@@ -1221,7 +1289,7 @@ export const DemoConsoleView: React.FC<DemoConsoleViewProps> = ({
               <DualSignBadge roles={landTimeline[landTimeline.length - 1]?.roles_signed} />
             </div>
 
-            {/* Visual Multi-Authority Hand-off Stepper */}
+            {/* Visual Multi-Authority Hand-off Stepper (no dangling arrows on mobile wrap) */}
             <div
               aria-label="Land mutation hand-off stepper"
               className="mt-4 flex flex-wrap items-center gap-2 rounded-xl border border-[#D6E0EB] bg-[#F7F9FC] p-3.5 text-xs font-semibold"
@@ -1229,7 +1297,7 @@ export const DemoConsoleView: React.FC<DemoConsoleViewProps> = ({
               {LAND_STAGES.map((stage, idx) => {
                 const done = currentLandIdx >= idx;
                 return (
-                  <React.Fragment key={stage}>
+                  <span key={stage} className="inline-flex items-center gap-1.5 whitespace-nowrap">
                     <span
                       className={`rounded-full border px-3 py-1 ${
                         done
@@ -1245,25 +1313,29 @@ export const DemoConsoleView: React.FC<DemoConsoleViewProps> = ({
                           : stage}
                     </span>
                     {idx < LAND_STAGES.length - 1 && (
-                      <span aria-hidden="true" className="text-[#94A3B8]">→</span>
+                      <span aria-hidden="true" className="hidden text-[#94A3B8] sm:inline">→</span>
                     )}
-                  </React.Fragment>
+                  </span>
                 );
               })}
             </div>
 
             <div className="mt-4 grid gap-3 sm:grid-cols-2">
-              <label className="text-xs font-medium text-[#334E68]">
+              <label htmlFor="land-inbox-handle" className="text-xs font-medium text-[#334E68]">
                 Citizen Inbox Handle
                 <input
+                  id="land-inbox-handle"
+                  name="land_inbox_handle"
                   value={landHandle}
                   onChange={(e) => setLandHandle(e.target.value)}
                   className="focus-ring mt-1 w-full rounded-lg border border-[#B6C6D8] bg-[#F7F9FC] px-2.5 py-2 font-mono text-xs text-[#0F2942]"
                 />
               </label>
-              <label className="text-xs font-medium text-[#334E68]">
+              <label htmlFor="land-parcel-raw" className="text-xs font-medium text-[#334E68]">
                 Raw Synthetic Parcel ID (HMAC-hashed before TB-2)
                 <input
+                  id="land-parcel-raw"
+                  name="land_parcel_raw"
                   value={landParcel}
                   onChange={(e) => setLandParcel(e.target.value)}
                   className="focus-ring mt-1 w-full rounded-lg border border-[#B6C6D8] bg-[#F7F9FC] px-2.5 py-2 font-mono text-xs text-[#0F2942]"
@@ -1417,7 +1489,12 @@ export const DemoConsoleView: React.FC<DemoConsoleViewProps> = ({
 
             <div className="mt-4 grid gap-3 lg:grid-cols-2">
               <div className="flex gap-2">
+                <label htmlFor="lookup-record-ref" className="sr-only">
+                  Record reference lookup
+                </label>
                 <input
+                  id="lookup-record-ref"
+                  name="lookup_record_ref"
                   value={lookupRef}
                   onChange={(e) => setLookupRef(e.target.value)}
                   placeholder="urn:btl:cert:..."
@@ -1434,7 +1511,12 @@ export const DemoConsoleView: React.FC<DemoConsoleViewProps> = ({
                 </button>
               </div>
               <div className="flex flex-wrap gap-2 sm:flex-nowrap">
+                <label htmlFor="lookup-event-id" className="sr-only">
+                  Event ID proof lookup
+                </label>
                 <input
+                  id="lookup-event-id"
+                  name="lookup_event_id"
                   value={lookupEventId}
                   onChange={(e) => setLookupEventId(e.target.value)}
                   placeholder="evt-..."

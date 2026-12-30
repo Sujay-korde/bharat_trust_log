@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { useI18n } from "../i18n/I18nContext";
+import { MeasuredScaleCard } from "./MeasuredScaleCard";
 
 interface AboutLimitsModalProps {
   open: boolean;
@@ -84,6 +85,8 @@ export const AboutLimitsModal: React.FC<AboutLimitsModalProps> = ({ open, onClos
               ))}
             </div>
           </div>
+
+          <MeasuredScaleCard />
 
           <div className="rounded-xl border border-[#B45309]/25 bg-[#FEF3C7]/60 px-4 py-3 text-xs leading-relaxed text-[#92400E]">
             {t.aboutPrototypeNotice}

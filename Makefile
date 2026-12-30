@@ -6,7 +6,7 @@ PYTEST ?= .venv/bin/pytest
 RUFF ?= .venv/bin/ruff
 MYPY ?= .venv/bin/mypy
 
-.PHONY: keys schemas test lint typecheck reset dev demo-faults
+.PHONY: keys schemas test lint typecheck reset serve-core dev demo-faults
 
 keys:
 	$(PYTHON) scripts/gen_dev_keys.py
@@ -26,8 +26,10 @@ typecheck:
 reset:
 	rm -rf keys/private data/*.db data/*.db-wal data/*.db-shm
 
-dev:
-	@echo "Stub: Stage E2/E3 runtime services not yet implemented. Run 'make schemas && make keys && make test'."
+serve-core:
+	PYTHONPATH=.:services/btl-core $(PYTHON) -m uvicorn btl_core.main:create_app --factory --host 127.0.0.1 --port 8000
+
+dev: serve-core
 
 demo-faults:
 	@echo "Stub: Stage E3 fault-injection drills (FS-01..FS-12) not yet implemented."

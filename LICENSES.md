@@ -47,6 +47,22 @@
 | `cffi` | `2.1.1` | Runtime (transitive) | `MIT` | C FFI bindings for `cryptography` |
 | `pycparser` | `3.12` | Runtime (transitive) | `BSD-3-Clause` | C parser for `cffi` |
 | `rfc8785` | `0.1.4` (`>=0.1.4,<1.0`) | Runtime | `Apache-2.0` | Trail of Bits RFC 8785 JSON Canonicalization Scheme (JCS) |
+| `fastapi` | `0.170.4` (`>=0.115,<1.0`) | Runtime (E2.3) | `MIT` | TB-2 OpenAPI 3.1 HTTP API framework |
+| `starlette` | `1.11.2` | Runtime (transitive) | `BSD-3-Clause` | ASGI framework underpinning FastAPI |
+| `annotated-doc` | `0.0.7` | Runtime (transitive) | `MIT` | FastAPI documentation annotations |
+| `anyio` | `4.17.0` | Runtime (transitive) | `MIT` | Async concurrency layer |
+| `uvicorn` | `0.58.0` (`>=0.30,<1.0`) | Runtime (E2.3) | `BSD-3-Clause` | ASGI HTTP server |
+| `click` | `8.5.1` | Runtime (transitive) | `BSD-3-Clause` | Uvicorn CLI parser |
+| `h11` | `0.16.0` | Runtime (transitive) | `MIT` | HTTP/1.1 protocol library |
+| `slowapi` | `0.1.10` (`>=0.1.9,<1.0`) | Runtime (E2.3) | `MIT` | Token-bucket rate limiting (`429 RATE_LIMITED`) |
+| `limits` | `5.8.0` | Runtime (transitive) | `MIT` | Rate-limit storage/window engine for `slowapi` |
+| `deprecated` | `3.0.1` | Runtime (transitive) | `MIT` | Support dependency for `limits` |
+| `wrapt` | `2.5.2` | Runtime (transitive) | `BSD-2-Clause` | Support dependency for `deprecated` |
+| `opentelemetry-api` | `1.46.2` | Runtime (transitive) | `Apache-2.0` | FastAPI telemetry API hook (no exporter configured) |
+| `httpx` | `0.29.0` (`>=0.27,<1.0`) | Dev/Test (E2.3) | `BSD-3-Clause` | Async ASGI test client |
+| `httpcore` | `1.0.9` | Dev/Test (transitive) | `BSD-3-Clause` | HTTP transport for `httpx` |
+| `idna` | `3.22` | Dev/Test (transitive) | `BSD-3-Clause` | Internationalized domain support for `httpx` |
+| `certifi` | `2026.11.20` | Dev/Test (transitive) | `MPL-2.0` | Root CA bundle for `httpx` |
 | `pytest` | `9.2.0` | Dev | `MIT` | Test runner |
 | `hypothesis` | `6.179.0` | Dev | `MPL-2.0` | Property-based fuzz testing |
 | `ruff` | `0.17.8` | Dev | `MIT` | Linter & static hygiene checks |

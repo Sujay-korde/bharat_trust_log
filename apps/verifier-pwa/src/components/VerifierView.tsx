@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import pinnedKeysRaw from "../config/pinnedKeys.json";
 import { verifyProofBundle, type PinnedKeyStore, type VerificationResult } from "../crypto";
 import { useI18n } from "../i18n/I18nContext";
+import type { Lang } from "../i18n/translations";
 import {
   getGoldenSampleBundle,
   getSingleWitnessBundle,
@@ -26,6 +27,9 @@ interface VerifierViewProps {
   referenceNowSec?: number;
   onOpenAboutLimits?: () => void;
   onSelectScenario?: (dept: DeptSection) => void;
+  onGoToManage?: () => void;
+  initialBundleJson?: string | null;
+  onConsumeInitialBundle?: () => void;
 }
 
 export const VerifierView: React.FC<VerifierViewProps> = ({
@@ -33,8 +37,11 @@ export const VerifierView: React.FC<VerifierViewProps> = ({
   referenceNowSec,
   onOpenAboutLimits,
   onSelectScenario,
+  onGoToManage,
+  initialBundleJson = null,
+  onConsumeInitialBundle,
 }) => {
-  const { t } = useI18n();
+  const { lang, setLang, t } = useI18n();
   const [bundleText, setBundleText] = useState("");
   const [keysetMode, setKeysetMode] = useState<KeysetMode>("live");
   const [simulateStale, setSimulateStale] = useState(false);
@@ -44,6 +51,7 @@ export const VerifierView: React.FC<VerifierViewProps> = ({
   const [result, setResult] = useState<VerificationResult | null>(null);
   const [fileError, setFileError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const resultAnchorRef = useRef<HTMLElement>(null);
 
   const scenarioCards: {
     id: DeptSection;
@@ -51,6 +59,9 @@ export const VerifierView: React.FC<VerifierViewProps> = ({
     body: string;
     img: string;
     alt: string;
+    accentTop: string;
+    chipClass: string;
+    chipLabel: string;
   }[] = [
     {
       id: "revenue",
@@ -58,6 +69,9 @@ export const VerifierView: React.FC<VerifierViewProps> = ({
       body: t.scenarioRevBody,
       img: "/assets/revenue-cert.svg",
       alt: t.scenarioRevTitle,
+      accentTop: "border-t-[#0E7A5F]",
+      chipClass: "bg-[#E6F4F0] text-[#0B5D48]",
+      chipLabel: t.boundaryDeptTags[0],
     },
     {
       id: "rti",
@@ -65,6 +79,9 @@ export const VerifierView: React.FC<VerifierViewProps> = ({
       body: t.scenarioRtiBody,
       img: "/assets/rti-folder.svg",
       alt: t.scenarioRtiTitle,
+      accentTop: "border-t-[#B45309]",
+      chipClass: "bg-[#FEF3C7] text-[#92400E]",
+      chipLabel: t.boundaryDeptTags[1],
     },
     {
       id: "land",
@@ -72,6 +89,9 @@ export const VerifierView: React.FC<VerifierViewProps> = ({
       body: t.scenarioLandBody,
       img: "/assets/land-parcel.svg",
       alt: t.scenarioLandTitle,
+      accentTop: "border-t-[#0F2942]",
+      chipClass: "bg-[#E6EDF5] text-[#0F2942]",
+      chipLabel: t.boundaryDeptTags[2],
     },
   ];
 
@@ -102,6 +122,17 @@ export const VerifierView: React.FC<VerifierViewProps> = ({
     [referenceNowSec]
   );
 
+  // Auto-verify when handed off directly from Issue & Manage (always against live keys)
+  useEffect(() => {
+    if (!initialBundleJson) return;
+    setFileError(null);
+    setBundleText(initialBundleJson);
+    setKeysetMode("live");
+    void runVerify(initialBundleJson, "live", simulateStale);
+    onConsumeInitialBundle?.();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialBundleJson]);
+
   useEffect(() => {
     if (bundleText.trim() && result !== null) {
       void runVerify(bundleText, keysetMode, simulateStale);
@@ -119,6 +150,7 @@ export const VerifierView: React.FC<VerifierViewProps> = ({
     setBundleText(text);
     setKeysetMode("live");
     await runVerify(text, "live", simulateStale);
+    resultAnchorRef.current?.scrollIntoView?.({ behavior: "smooth", block: "nearest" });
   };
 
   const loadSample = async (payload: unknown, mode: KeysetMode) => {
@@ -142,34 +174,41 @@ export const VerifierView: React.FC<VerifierViewProps> = ({
 
   return (
     <div className="w-full">
-      {/* 1. Hero Verification Band */}
-      <section className="relative overflow-hidden border-b border-[#E2E8F0] bg-white">
+      {/* 1. Rich Civic Navy Gradient Hero */}
+      <section className="btl-hero-surface overflow-hidden border-b-2 border-[#0A1D30]">
+        <div aria-hidden="true" className="btl-hero-grid pointer-events-none absolute inset-0" />
+        {/* Soft architectural pillar watermark */}
         <svg
           aria-hidden="true"
-          viewBox="0 0 1200 500"
+          viewBox="0 0 1200 520"
           preserveAspectRatio="xMidYMax slice"
-          className="pointer-events-none absolute inset-0 h-full w-full text-[#0F2942] opacity-[0.045]"
+          className="pointer-events-none absolute inset-0 h-full w-full text-white opacity-[0.06]"
           fill="none"
         >
-          <path d="M120 500V120M220 500V120M980 500V120M1080 500V120" stroke="currentColor" strokeWidth="2" />
-          <path d="M80 120H260M940 120H1120M100 100H240M960 100H1100" stroke="currentColor" strokeWidth="2" />
-          <path d="M170 100V48M1030 100V48M0 499H1200" stroke="currentColor" strokeWidth="1.5" />
-          <circle cx="600" cy="480" r="210" stroke="currentColor" strokeWidth="1.5" />
-          <circle cx="600" cy="480" r="160" stroke="currentColor" strokeWidth="1" strokeDasharray="6 6" />
+          <path d="M90 520V110M185 520V110M1015 520V110M1110 520V110" stroke="currentColor" strokeWidth="2.5" />
+          <path d="M60 110H215M985 110H1140" stroke="currentColor" strokeWidth="2.5" />
+          <circle cx="600" cy="510" r="240" stroke="currentColor" strokeWidth="1.5" />
+          <circle cx="600" cy="510" r="175" stroke="currentColor" strokeWidth="1" strokeDasharray="8 6" />
         </svg>
 
         <div className="relative mx-auto max-w-6xl px-4 py-12 md:py-16">
-          <div className="grid items-center gap-10 lg:grid-cols-[1.22fr_1fr]">
+          <div className="grid items-center gap-10 lg:grid-cols-[1.24fr_1fr]">
+            {/* Left Column: High-contrast Hero Copy + Elevated White Dropzone Card */}
             <div>
-              <h1 className="text-[28px] font-bold leading-[1.2] tracking-[-0.025em] text-[#0F2942] md:text-[44px]">
+              <div className="inline-flex items-center gap-2 rounded-full border border-emerald-300/35 bg-[#0E7A5F]/25 px-3 py-1 text-[11px] font-semibold tracking-wide text-emerald-100">
+                <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-emerald-300" />
+                {t.bentoBadgeOffline}
+              </div>
+
+              <h1 className="mt-4 text-[30px] font-bold leading-[1.18] tracking-[-0.025em] text-white md:text-[46px]">
                 {t.heroTitle}
               </h1>
-              <p className="mt-3 max-w-xl text-base leading-[1.6] text-[#334E68] md:text-[18px]">
+              <p className="mt-3 max-w-xl text-base leading-[1.6] text-slate-200 md:text-[18px]">
                 {t.heroSubtitle}
               </p>
 
-              {/* Upload / Drop Certificate Bundle Card */}
-              <div className="btl-card-raised mt-7 p-5">
+              {/* Floating Elevated White Dropzone Card */}
+              <div className="btl-card-raised mt-7 border-white/80 p-5 text-[#0F2942] md:p-6">
                 <div
                   onDragOver={(e) => {
                     e.preventDefault();
@@ -177,10 +216,10 @@ export const VerifierView: React.FC<VerifierViewProps> = ({
                   }}
                   onDragLeave={() => setIsDragging(false)}
                   onDrop={(e) => void handleDrop(e)}
-                  className={`rounded-xl border-[1.5px] border-dashed px-5 py-7 text-center transition-colors ${
+                  className={`btl-dropzone rounded-xl border-2 border-dashed px-5 py-7 text-center transition-all ${
                     isDragging
-                      ? "border-[#0F2942] bg-[#F1F5F9]"
-                      : "border-[#CBD5E1] bg-[#F7F9FC] hover:border-[#0F2942]/60"
+                      ? "btl-dropzone-active border-[#0E7A5F] bg-[#E6F4F0]/55"
+                      : "border-[#B6C6D8] bg-[#F7F9FC] hover:border-[#0F2942]/70 hover:bg-[#EEF3F9]/70"
                   }`}
                 >
                   <input
@@ -194,26 +233,28 @@ export const VerifierView: React.FC<VerifierViewProps> = ({
                       if (file) void handleFile(file);
                     }}
                   />
-                  <svg
-                    aria-hidden="true"
-                    className="mx-auto mb-2.5 h-8 w-8 text-[#0F2942]"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="1.7"
-                  >
-                    <path d="M12 16V4m0 0l-4 4m4-4l4 4" strokeLinecap="round" strokeLinejoin="round" />
-                    <path d="M4 17v1a2 2 0 002 2h12a2 2 0 002-2v-1" strokeLinecap="round" />
-                  </svg>
-                  <p className="text-sm font-semibold text-[#0F2942]">{t.dropzoneTitle}</p>
+                  <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl border border-[#D6E0EB] bg-white shadow-xs">
+                    <svg
+                      aria-hidden="true"
+                      className="btl-upload-icon h-6 w-6 text-[#0F2942]"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="1.9"
+                    >
+                      <path d="M12 16V4m0 0l-4 4m4-4l4 4" strokeLinecap="round" strokeLinejoin="round" />
+                      <path d="M4 17v1a2 2 0 002 2h12a2 2 0 002-2v-1" strokeLinecap="round" />
+                    </svg>
+                  </div>
+                  <p className="text-sm font-bold text-[#0F2942]">{t.dropzoneTitle}</p>
                   <p className="mt-1 text-xs text-[#4A6178]">
-                    {t.dropzoneHintPrefix} <span className="font-mono">.json</span>{" "}
+                    {t.dropzoneHintPrefix} <span className="font-mono font-semibold">.json</span>{" "}
                     {t.dropzoneHintSuffix}
                   </p>
                   <button
                     type="button"
                     onClick={() => fileInputRef.current?.click()}
-                    className="focus-ring mt-4 inline-flex h-10 items-center rounded-lg bg-[#0F2942] px-5 text-sm font-medium text-white transition-colors hover:bg-[#163656]"
+                    className="focus-ring btl-btn-primary mt-4 inline-flex h-10 items-center rounded-lg bg-[#0F2942] px-5 text-sm font-semibold text-white hover:bg-[#163656]"
                   >
                     {t.chooseFileBtn}
                   </button>
@@ -224,61 +265,73 @@ export const VerifierView: React.FC<VerifierViewProps> = ({
                   )}
                 </div>
 
-                {/* Quiet inline sample links + stale toggle */}
-                <div className="mt-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 text-xs">
-                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[#4A6178]">
-                    <span>{t.trySample}</span>
+                {/* Tactile Color-Coded Sample Pill Buttons */}
+                <div className="mt-4 space-y-2.5">
+                  <div className="flex flex-wrap items-center gap-2 text-xs">
+                    <span className="font-semibold text-[#4A6178]">{t.trySample}</span>
                     <button
                       type="button"
                       onClick={() => void loadSample(getGoldenSampleBundle(), "golden")}
-                      className="focus-ring font-medium text-[#0B5D48] underline underline-offset-2 hover:text-[#0E7A5F]"
+                      className="focus-ring btl-btn-tactile rounded-full border border-[#0E7A5F]/35 bg-[#E6F4F0] px-3 py-1 font-semibold text-[#0B5D48] hover:border-[#0E7A5F]"
                     >
                       {t.sampleValid}
                     </button>
-                    <span aria-hidden="true">·</span>
                     <button
                       type="button"
                       onClick={() => void loadSample(getTamperedCommitmentBundle(), "golden")}
-                      className="focus-ring font-medium text-[#991B1B] underline underline-offset-2 hover:text-[#B91C1C]"
+                      className="focus-ring btl-btn-tactile rounded-full border border-[#B91C1C]/30 bg-[#FEE2E2] px-3 py-1 font-semibold text-[#991B1B] hover:border-[#B91C1C]"
                     >
                       {t.sampleTampered}
                     </button>
-                    <span aria-hidden="true">·</span>
                     <button
                       type="button"
                       onClick={() => void loadSample(getUnloggedMissingProofBundle(), "golden")}
-                      className="focus-ring font-medium text-[#991B1B] underline underline-offset-2 hover:text-[#B91C1C]"
+                      className="focus-ring btl-btn-tactile rounded-full border border-[#B91C1C]/30 bg-[#FEE2E2] px-3 py-1 font-semibold text-[#991B1B] hover:border-[#B91C1C]"
                     >
                       {t.sampleMissing}
                     </button>
-                    <span aria-hidden="true">·</span>
                     <button
                       type="button"
                       onClick={() => void loadSample(getSingleWitnessBundle(), "golden")}
-                      className="focus-ring font-medium text-[#991B1B] underline underline-offset-2 hover:text-[#B91C1C]"
+                      className="focus-ring btl-btn-tactile rounded-full border border-[#B45309]/35 bg-[#FEF3C7] px-3 py-1 font-semibold text-[#92400E] hover:border-[#B45309]"
                     >
                       {t.sampleWitnesses}
                     </button>
                   </div>
 
-                  <label className="flex cursor-pointer items-center gap-1.5 font-medium text-[#92400E]">
-                    <input
-                      type="checkbox"
-                      checked={simulateStale}
-                      onChange={(e) => setSimulateStale(e.target.checked)}
-                      className="h-3.5 w-3.5 accent-[#B45309]"
-                    />
-                    {t.simulateStale}
-                  </label>
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <label className="flex cursor-pointer items-center gap-1.5 font-medium text-[#92400E]">
+                      <input
+                        type="checkbox"
+                        checked={simulateStale}
+                        onChange={(e) => setSimulateStale(e.target.checked)}
+                        className="h-3.5 w-3.5 accent-[#B45309]"
+                      />
+                      {t.simulateStale}
+                    </label>
+
+                    {onGoToManage && (
+                      <button
+                        type="button"
+                        onClick={onGoToManage}
+                        className="focus-ring text-[#334E68] transition-colors hover:text-[#0F2942]"
+                      >
+                        {t.noFileYetPrefix}{" "}
+                        <span className="font-semibold text-[#0F2942] underline underline-offset-2">
+                          {t.noFileYetLink}
+                        </span>
+                      </button>
+                    )}
+                  </div>
                 </div>
 
                 {/* Collapsed Advanced: Paste JSON or Switch Keys */}
-                <div className="mt-4 border-t border-[#E2E8F0] pt-3">
+                <div className="mt-4 border-t border-[#D6E0EB] pt-3">
                   <button
                     type="button"
                     aria-expanded={advancedOpen}
                     onClick={() => setAdvancedOpen((prev) => !prev)}
-                    className="focus-ring flex w-full items-center justify-between text-left text-xs font-medium text-[#4A6178] transition-colors hover:text-[#0F2942]"
+                    className="focus-ring flex w-full items-center justify-between rounded-lg px-1 py-0.5 text-left text-xs font-medium text-[#4A6178] transition-colors hover:text-[#0F2942]"
                   >
                     <span>{t.advancedToggle}</span>
                     <span className="font-mono text-[11px]">
@@ -287,11 +340,11 @@ export const VerifierView: React.FC<VerifierViewProps> = ({
                   </button>
 
                   {advancedOpen && (
-                    <div className="mt-3 space-y-3">
+                    <div className="btl-menu-drop mt-3 space-y-3">
                       <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                         <label
                           htmlFor="bundle-json-input"
-                          className="font-medium text-[#334E68]"
+                          className="font-semibold text-[#334E68]"
                         >
                           {t.pasteJsonLabel}
                         </label>
@@ -301,7 +354,7 @@ export const VerifierView: React.FC<VerifierViewProps> = ({
                             aria-label="Pinned keyset selection"
                             value={keysetMode}
                             onChange={(e) => setKeysetMode(e.target.value as KeysetMode)}
-                            className="focus-ring rounded-lg border border-[#CBD5E1] bg-white px-2 py-1 text-xs text-[#0F2942]"
+                            className="focus-ring rounded-lg border border-[#B6C6D8] bg-white px-2 py-1 text-xs text-[#0F2942]"
                           >
                             <option value="live">{t.keysetLive}</option>
                             <option value="golden">{t.keysetGolden}</option>
@@ -320,7 +373,7 @@ export const VerifierView: React.FC<VerifierViewProps> = ({
                         rows={6}
                         spellCheck={false}
                         placeholder='{"bundle_version": "1.0", ...}'
-                        className="focus-ring w-full rounded-lg border border-[#CBD5E1] bg-[#F7F9FC] p-3 font-mono text-xs text-[#0F2942]"
+                        className="focus-ring w-full rounded-lg border border-[#B6C6D8] bg-[#F7F9FC] p-3 font-mono text-xs text-[#0F2942]"
                       />
 
                       <div className="flex flex-wrap items-center gap-2">
@@ -328,7 +381,7 @@ export const VerifierView: React.FC<VerifierViewProps> = ({
                           type="button"
                           disabled={verifying || !bundleText.trim()}
                           onClick={() => void runVerify(bundleText, keysetMode, simulateStale)}
-                          className="focus-ring inline-flex h-10 items-center rounded-lg bg-[#0F2942] px-4 text-sm font-medium text-white transition-colors hover:bg-[#163656] disabled:cursor-not-allowed disabled:opacity-50"
+                          className="focus-ring btl-btn-primary inline-flex h-10 items-center rounded-lg bg-[#0F2942] px-4 text-sm font-semibold text-white hover:bg-[#163656] disabled:cursor-not-allowed disabled:opacity-50"
                         >
                           {verifying ? t.verifyingBtn : t.verifyOfflineBtn}
                         </button>
@@ -341,7 +394,7 @@ export const VerifierView: React.FC<VerifierViewProps> = ({
                               setResult(null);
                               setFileError(null);
                             }}
-                            className="focus-ring inline-flex h-10 items-center rounded-lg border border-[#CBD5E1] bg-white px-4 text-sm font-medium text-[#334E68] transition-colors hover:bg-[#F7F9FC]"
+                            className="focus-ring btl-btn-tactile inline-flex h-10 items-center rounded-lg border border-[#B6C6D8] bg-white px-4 text-sm font-medium text-[#334E68] hover:bg-[#F7F9FC]"
                           >
                             {t.clearBtn}
                           </button>
@@ -353,6 +406,7 @@ export const VerifierView: React.FC<VerifierViewProps> = ({
               </div>
             </div>
 
+            {/* Right Column: Interactive Walkthrough */}
             <div className="w-full">
               <HeroWalkthrough />
             </div>
@@ -362,12 +416,15 @@ export const VerifierView: React.FC<VerifierViewProps> = ({
 
       {/* 2. Verification Result Stage */}
       {(result || keysetMode === "golden") && (
-        <section className="mx-auto max-w-6xl space-y-5 px-4 py-10 md:py-12">
+        <section
+          ref={resultAnchorRef}
+          className="mx-auto max-w-6xl space-y-5 px-4 py-10 md:py-12"
+        >
           {keysetMode === "golden" && (
             <div
               data-testid="test-keyset-badge"
               role="status"
-              className="flex items-center gap-2.5 rounded-xl border border-[#B45309]/40 bg-[#FEF3C7] px-4 py-2.5 text-sm font-semibold text-[#92400E]"
+              className="btl-reveal flex items-center gap-2.5 rounded-xl border-2 border-[#B45309]/45 bg-[#FEF3C7] px-4 py-3 text-sm font-semibold text-[#92400E] shadow-xs"
             >
               <svg
                 aria-hidden="true"
@@ -398,93 +455,189 @@ export const VerifierView: React.FC<VerifierViewProps> = ({
         </section>
       )}
 
-      {/* 3. Trust Strip */}
-      <section className="border-y border-[#E2E8F0] bg-[#F7F9FC]">
-        <div className="mx-auto grid max-w-6xl gap-6 px-4 py-8 md:grid-cols-3 md:gap-8">
-          <div>
-            <h2 className="text-sm font-semibold text-[#0F2942]">{t.trustNoPiiTitle}</h2>
-            <p className="mt-1 text-sm text-[#4A6178]">{t.trustNoPiiBody}</p>
-          </div>
-          <div>
-            <h2 className="text-sm font-semibold text-[#0F2942]">{t.trustOfflineTitle}</h2>
-            <p className="mt-1 text-sm text-[#4A6178]">{t.trustOfflineBody}</p>
-          </div>
-          <div>
-            <h2 className="text-sm font-semibold text-[#0F2942]">{t.trustHistoryTitle}</h2>
-            <p className="mt-1 text-sm text-[#4A6178]">{t.trustHistoryBody}</p>
-          </div>
+      {/* 3. Asymmetric Civic Bento Grid (Scannable Overview!) */}
+      <section className="mx-auto max-w-6xl px-4 py-12 md:py-16">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-12 md:gap-5">
+          {/* Tile A: Large Dark Navy Anchor */}
+          <article className="btl-bento btl-bento-dark flex flex-col justify-between p-6 md:col-span-7 md:p-7">
+            <div>
+              <span className="inline-flex rounded-full border border-emerald-300/30 bg-[#0E7A5F]/30 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-100">
+                {t.bentoBadgeOffline}
+              </span>
+              <h2 className="mt-3 text-xl font-bold tracking-tight text-white md:text-2xl">
+                {t.trustOfflineTitle}
+              </h2>
+              <p className="mt-2 max-w-lg text-sm leading-relaxed text-slate-200">
+                {t.trustOfflineBody}
+              </p>
+            </div>
+            <div className="mt-6 grid grid-cols-3 gap-3 border-t border-white/15 pt-5">
+              <div>
+                <div className="font-mono text-2xl font-bold text-emerald-300">0</div>
+                <div className="mt-0.5 text-[11px] text-slate-300">{t.bentoStatZeroCalls}</div>
+              </div>
+              <div>
+                <div className="font-mono text-2xl font-bold text-white">2 / 3</div>
+                <div className="mt-0.5 text-[11px] text-slate-300">{t.bentoStatWitness}</div>
+              </div>
+              <div>
+                <div className="font-mono text-2xl font-bold text-amber-300">64 KB</div>
+                <div className="mt-0.5 text-[11px] text-slate-300">{t.bentoStatMaxFile}</div>
+              </div>
+            </div>
+          </article>
+
+          {/* Tile B: Emerald Privacy Tint */}
+          <article className="btl-bento flex flex-col justify-between border-[#0E7A5F]/30 bg-[#E6F4F0] p-6 md:col-span-5">
+            <div>
+              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-white text-[#0E7A5F] shadow-xs">
+                <svg aria-hidden="true" className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                  <rect x="5" y="11" width="14" height="10" rx="2" />
+                  <path d="M8 11V7a4 4 0 018 0v4" strokeLinecap="round" />
+                </svg>
+              </div>
+              <h2 className="mt-4 text-lg font-bold text-[#0F2942]">{t.trustNoPiiTitle}</h2>
+              <p className="mt-1.5 text-sm leading-relaxed text-[#0B5D48]">{t.trustNoPiiBody}</p>
+            </div>
+            <div className="mt-5 space-y-2 text-xs font-medium">
+              <div className="rounded-lg border border-[#0E7A5F]/20 bg-white/80 px-3 py-2 text-[#334E68]">
+                {t.bentoNoPiiOff}
+              </div>
+              <div className="rounded-lg border border-[#0E7A5F]/30 bg-white px-3 py-2 text-[#0B5D48]">
+                {t.bentoNoPiiOn}
+              </div>
+            </div>
+          </article>
+
+          {/* Tile C: White Card — Linked History */}
+          <article className="btl-bento flex flex-col justify-between bg-white p-6 md:col-span-4">
+            <div>
+              <h3 className="text-base font-bold text-[#0F2942]">{t.trustHistoryTitle}</h3>
+              <p className="mt-1.5 text-sm leading-relaxed text-[#4A6178]">{t.trustHistoryBody}</p>
+            </div>
+            <div className="mt-5 flex flex-wrap items-center gap-1.5 text-[11px] font-semibold">
+              <span className="rounded-full border border-[#D6E0EB] bg-[#F7F9FC] px-2.5 py-1 text-[#334E68]">
+                v1 Superseded
+              </span>
+              <span aria-hidden="true" className="text-[#4A6178]">→</span>
+              <span className="rounded-full border border-[#B45309]/30 bg-[#FEF3C7] px-2.5 py-1 text-[#92400E]">
+                v2
+              </span>
+              <span aria-hidden="true" className="text-[#4A6178]">→</span>
+              <span className="rounded-full border border-[#B91C1C]/30 bg-[#FEE2E2] px-2.5 py-1 text-[#991B1B]">
+                Revoked
+              </span>
+            </div>
+          </article>
+
+          {/* Tile D: Amber Tint — RTI 30-Day Check */}
+          <article className="btl-bento flex flex-col justify-between border-[#B45309]/30 bg-[#FEF3C7] p-6 md:col-span-4">
+            <div>
+              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-white text-[#B45309] shadow-xs">
+                <svg aria-hidden="true" className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                  <circle cx="12" cy="12" r="9" />
+                  <path d="M12 7v5l3 2" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+              </div>
+              <h3 className="mt-3 text-base font-bold text-[#0F2942]">{t.bentoRtiTitle}</h3>
+              <p className="mt-1.5 text-sm leading-relaxed text-[#92400E]">{t.bentoRtiBody}</p>
+            </div>
+          </article>
+
+          {/* Tile E: Interactive Quick Language Switcher */}
+          <article className="btl-bento flex flex-col justify-between bg-white p-6 md:col-span-4">
+            <div>
+              <h3 className="text-base font-bold text-[#0F2942]">{t.bentoLangTitle}</h3>
+              <p className="mt-1.5 text-sm leading-relaxed text-[#4A6178]">{t.bentoLangBody}</p>
+            </div>
+            <div className="mt-5 flex flex-wrap gap-2">
+              {(
+                [
+                  { code: "en", label: "English" },
+                  { code: "hi", label: "हिन्दी" },
+                  { code: "mr", label: "मराठी" },
+                ] as { code: Lang; label: string }[]
+              ).map((item) => {
+                const active = lang === item.code;
+                return (
+                  <button
+                    key={item.code}
+                    type="button"
+                    onClick={() => setLang(item.code)}
+                    className={`focus-ring btl-btn-tactile rounded-full border px-3.5 py-1.5 text-xs font-semibold ${
+                      active
+                        ? "border-[#0F2942] bg-[#0F2942] text-white"
+                        : "border-[#D6E0EB] bg-[#F7F9FC] text-[#0F2942] hover:border-[#0F2942]"
+                    }`}
+                  >
+                    {item.label}
+                  </button>
+                );
+              })}
+            </div>
+          </article>
         </div>
       </section>
 
       {/* 4. Eraser-Style Diagram 1 */}
-      <section className="mx-auto max-w-6xl px-4 py-12 md:py-16">
-        <div className="mb-6 max-w-2xl">
-          <h2 className="text-[22px] font-bold tracking-[-0.02em] text-[#0F2942] md:text-[28px]">
-            {t.diagram1Heading}
-          </h2>
-          <p className="mt-2 text-base text-[#4A6178]">{t.diagram1Sub}</p>
+      <section className="border-t-2 border-[#D6E0EB] bg-white">
+        <div className="mx-auto max-w-6xl px-4 py-12 md:py-16">
+          <div className="mb-6 max-w-2xl">
+            <h2 className="text-[24px] font-bold tracking-[-0.02em] text-[#0F2942] md:text-[30px]">
+              {t.diagram1Heading}
+            </h2>
+            <p className="mt-2 text-base text-[#4A6178]">{t.diagram1Sub}</p>
+          </div>
+          <FlowDiagram />
         </div>
-        <FlowDiagram />
       </section>
 
       {/* 5. Oversight Pillars + Diagram 2 */}
-      <section className="border-t border-[#E2E8F0] bg-white">
+      <section className="border-t-2 border-[#D6E0EB] bg-[#EEF3F9]">
         <div className="mx-auto max-w-6xl px-4 py-12 md:py-16">
           <div className="mb-10 max-w-2xl">
-            <h2 className="text-[22px] font-bold tracking-[-0.02em] text-[#0F2942] md:text-[28px]">
+            <h2 className="text-[24px] font-bold tracking-[-0.02em] text-[#0F2942] md:text-[30px]">
               {t.oversightHeading}
             </h2>
             <p className="mt-2 text-base text-[#4A6178]">{t.oversightSub}</p>
           </div>
 
-          <div className="mb-12 grid gap-8 md:grid-cols-3">
-            <div>
-              <div className="flex items-center gap-3">
-                <span className="font-mono text-sm font-bold text-[#0E7A5F]">01</span>
-                <svg aria-hidden="true" className="h-5 w-5 text-[#0F2942]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7">
-                  <rect x="4" y="3" width="16" height="18" rx="2" />
-                  <path d="M8 8h8M8 12h8M8 16h5" strokeLinecap="round" />
-                </svg>
-              </div>
-              <h3 className="mt-3 text-lg font-semibold text-[#0F2942]">{t.pillar1Title}</h3>
+          <div className="mb-10 grid gap-5 md:grid-cols-3">
+            <article className="btl-bento border-t-4 border-t-[#0F2942] bg-white p-6">
+              <span className="inline-flex rounded-lg bg-[#E6EDF5] px-2.5 py-1 font-mono text-xs font-bold text-[#0F2942]">
+                01
+              </span>
+              <h3 className="mt-3 text-lg font-bold text-[#0F2942]">{t.pillar1Title}</h3>
               <p className="mt-1.5 text-sm leading-relaxed text-[#4A6178]">{t.pillar1Body}</p>
-            </div>
+            </article>
 
-            <div>
-              <div className="flex items-center gap-3">
-                <span className="font-mono text-sm font-bold text-[#0E7A5F]">02</span>
-                <svg aria-hidden="true" className="h-5 w-5 text-[#0F2942]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7">
-                  <path d="M12 3l8 3v6c0 5-3.4 8.4-8 9.8C7.4 20.4 4 17 4 12V6l8-3z" strokeLinejoin="round" />
-                  <path d="M8.5 12.2l2.3 2.3 4.7-5" strokeLinecap="round" strokeLinejoin="round" />
-                </svg>
-              </div>
-              <h3 className="mt-3 text-lg font-semibold text-[#0F2942]">{t.pillar2Title}</h3>
+            <article className="btl-bento border-t-4 border-t-[#0E7A5F] bg-white p-6">
+              <span className="inline-flex rounded-lg bg-[#E6F4F0] px-2.5 py-1 font-mono text-xs font-bold text-[#0B5D48]">
+                02
+              </span>
+              <h3 className="mt-3 text-lg font-bold text-[#0F2942]">{t.pillar2Title}</h3>
               <p className="mt-1.5 text-sm leading-relaxed text-[#4A6178]">{t.pillar2Body}</p>
-            </div>
+            </article>
 
-            <div>
-              <div className="flex items-center gap-3">
-                <span className="font-mono text-sm font-bold text-[#0E7A5F]">03</span>
-                <svg aria-hidden="true" className="h-5 w-5 text-[#0F2942]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7">
-                  <circle cx="12" cy="12" r="9" />
-                  <path d="M12 7v5l3 2" strokeLinecap="round" strokeLinejoin="round" />
-                </svg>
-              </div>
-              <h3 className="mt-3 text-lg font-semibold text-[#0F2942]">{t.pillar3Title}</h3>
+            <article className="btl-bento border-t-4 border-t-[#B45309] bg-white p-6">
+              <span className="inline-flex rounded-lg bg-[#FEF3C7] px-2.5 py-1 font-mono text-xs font-bold text-[#92400E]">
+                03
+              </span>
+              <h3 className="mt-3 text-lg font-bold text-[#0F2942]">{t.pillar3Title}</h3>
               <p className="mt-1.5 text-sm leading-relaxed text-[#4A6178]">{t.pillar3Body}</p>
-            </div>
+            </article>
           </div>
 
           <SystemBoundaryDiagram />
         </div>
       </section>
 
-      {/* 6. Explore Demo Scenarios */}
-      <section className="border-t border-[#E2E8F0] bg-[#F7F9FC]">
+      {/* 6. Explore Demo Scenarios (Top-Bordered Civic Cards) */}
+      <section className="border-t-2 border-[#D6E0EB] bg-white">
         <div className="mx-auto max-w-6xl px-4 py-12 md:py-16">
           <div className="mb-8 flex flex-wrap items-end justify-between gap-3">
             <div>
-              <h2 className="text-[22px] font-bold tracking-[-0.02em] text-[#0F2942] md:text-[28px]">
+              <h2 className="text-[24px] font-bold tracking-[-0.02em] text-[#0F2942] md:text-[30px]">
                 {t.scenariosHeading}
               </h2>
               <p className="mt-1.5 text-sm text-[#4A6178]">{t.scenariosSub}</p>
@@ -493,7 +646,7 @@ export const VerifierView: React.FC<VerifierViewProps> = ({
               <button
                 type="button"
                 onClick={onOpenAboutLimits}
-                className="focus-ring text-xs font-semibold text-[#0F2942] underline underline-offset-2 hover:text-[#163656]"
+                className="focus-ring btl-btn-tactile rounded-lg border border-[#D6E0EB] bg-[#F7F9FC] px-3.5 py-2 text-xs font-semibold text-[#0F2942] hover:border-[#0F2942]"
               >
                 {t.readHonestLimits}
               </button>
@@ -506,21 +659,29 @@ export const VerifierView: React.FC<VerifierViewProps> = ({
                 key={card.id}
                 type="button"
                 onClick={() => onSelectScenario?.(card.id)}
-                className="focus-ring btl-card group flex flex-col overflow-hidden text-left transition-all hover:-translate-y-0.5 hover:border-[#CBD5E1] hover:shadow-md"
+                className={`focus-ring btl-bento group flex flex-col overflow-hidden border-t-4 ${card.accentTop} bg-white text-left`}
               >
-                <div className="overflow-hidden border-b border-[#E2E8F0] bg-[#F7F9FC]">
+                <div className="overflow-hidden border-b border-[#D6E0EB] bg-[#F7F9FC]">
                   <img
                     src={card.img}
                     alt={card.alt}
-                    className="h-36 w-full object-cover transition-transform duration-200 group-hover:scale-[1.02]"
+                    className="h-36 w-full object-cover transition-transform duration-300 group-hover:scale-[1.04]"
                   />
                 </div>
                 <div className="flex flex-1 flex-col p-5">
-                  <h3 className="text-base font-semibold text-[#0F2942]">{card.title}</h3>
+                  <span
+                    className={`mb-2 inline-flex w-fit rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${card.chipClass}`}
+                  >
+                    {card.chipLabel}
+                  </span>
+                  <h3 className="text-base font-bold text-[#0F2942]">{card.title}</h3>
                   <p className="mt-1.5 text-sm leading-relaxed text-[#4A6178]">{card.body}</p>
-                  <span className="mt-auto inline-flex items-center gap-1 pt-4 text-xs font-semibold text-[#0F2942]">
+                  <span className="mt-auto inline-flex items-center gap-1 pt-4 text-xs font-bold text-[#0F2942]">
                     {t.openScenario}
-                    <span aria-hidden="true" className="transition-transform group-hover:translate-x-0.5">
+                    <span
+                      aria-hidden="true"
+                      className="transition-transform duration-200 group-hover:translate-x-1"
+                    >
                       →
                     </span>
                   </span>

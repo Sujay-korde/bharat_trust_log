@@ -1,16 +1,17 @@
 @import "tailwindcss";
 
 @theme {
-  --color-civic-canvas: #F7F9FC;
+  --color-civic-canvas: #EEF3F9;
+  --color-civic-canvas-soft: #F7F9FC;
   --color-civic-surface: #FFFFFF;
-  --color-civic-surface-subtle: #F1F5F9;
+  --color-civic-surface-subtle: #E6EDF5;
   --color-civic-utility: #0A1D30;
   --color-civic-navy: #0F2942;
   --color-civic-navy-hover: #163656;
   --color-civic-slate: #334E68;
   --color-civic-muted: #4A6178;
-  --color-civic-border: #E2E8F0;
-  --color-civic-border-strong: #CBD5E1;
+  --color-civic-border: #D6E0EB;
+  --color-civic-border-strong: #B6C6D8;
   --color-civic-emerald: #0E7A5F;
   --color-civic-emerald-text: #0B5D48;
   --color-civic-emerald-soft: #E6F4F0;
@@ -26,9 +27,10 @@
 }
 
 :root {
-  --btl-canvas: #F7F9FC;
+  --btl-canvas: #EEF3F9;
+  --btl-canvas-soft: #F7F9FC;
   --btl-surface: #FFFFFF;
-  --btl-surface-subtle: #F1F5F9;
+  --btl-surface-subtle: #E6EDF5;
   --btl-utility-bar: #0A1D30;
   --btl-primary: #0F2942;
   --btl-primary-hover: #163656;
@@ -36,9 +38,9 @@
   --btl-ink: #0F2942;
   --btl-ink-body: #334E68;
   --btl-ink-muted: #4A6178;
-  --btl-border: #E2E8F0;
-  --btl-border-strong: #CBD5E1;
-  --btl-diagram-dot: #CBD5E1;
+  --btl-border: #D6E0EB;
+  --btl-border-strong: #B6C6D8;
+  --btl-diagram-dot: #B8C7D9;
   --btl-verified: #0E7A5F;
   --btl-verified-text: #0B5D48;
   --btl-verified-soft: #E6F4F0;
@@ -48,9 +50,10 @@
   --btl-alert: #B91C1C;
   --btl-alert-text: #991B1B;
   --btl-alert-soft: #FEE2E2;
-  --btl-shadow-card: 0 1px 3px rgba(15, 41, 66, 0.06), 0 1px 2px -1px rgba(15, 41, 66, 0.04);
-  --btl-shadow-raised: 0 6px 16px -4px rgba(15, 41, 66, 0.08), 0 2px 6px -2px rgba(15, 41, 66, 0.04);
-  --btl-shadow-node: 0 2px 6px rgba(15, 41, 66, 0.06);
+  --btl-shadow-card: 0 2px 6px rgba(10, 29, 48, 0.05), 0 1px 2px rgba(10, 29, 48, 0.04);
+  --btl-shadow-raised: 0 14px 32px -8px rgba(10, 29, 48, 0.16), 0 4px 12px -2px rgba(10, 29, 48, 0.08);
+  --btl-shadow-hover: 0 10px 24px -6px rgba(10, 29, 48, 0.12), 0 3px 8px -2px rgba(10, 29, 48, 0.06);
+  --btl-shadow-node: 0 2px 6px rgba(15, 41, 66, 0.07);
   --btl-ease: cubic-bezier(0.4, 0, 0.2, 1);
   font-size: 16px;
 }
@@ -58,11 +61,12 @@
 /* High-contrast accessibility mode */
 :root[data-contrast="high"] {
   --btl-canvas: #FFFFFF;
+  --btl-canvas-soft: #FFFFFF;
   --btl-surface-subtle: #E2E8F0;
   --btl-ink: #071422;
   --btl-ink-body: #0F2942;
   --btl-ink-muted: #1E3A5F;
-  --btl-border: #475569;
+  --btl-border: #334E68;
   --btl-border-strong: #0F2942;
   --btl-diagram-dot: #64748B;
   --btl-verified-text: #064E3B;
@@ -70,14 +74,16 @@
   --btl-alert-text: #7F1D1D;
 }
 
-:root[data-contrast="high"] .btl-card {
-  border-width: 1.5px;
+:root[data-contrast="high"] .btl-card,
+:root[data-contrast="high"] .btl-bento {
+  border-width: 2px;
   border-color: #0F2942;
   box-shadow: none;
 }
 
-:root[data-contrast="high"] .border-\[\#E2E8F0\] {
-  border-color: #475569;
+:root[data-contrast="high"] .border-\[\#E2E8F0\],
+:root[data-contrast="high"] .border-\[\#D6E0EB\] {
+  border-color: #334E68;
 }
 
 :root[data-contrast="high"] .border-\[\#CBD5E1\] {
@@ -111,34 +117,206 @@
   }
 }
 
+/* Subtle civic tri-tone accent rule (amber · crisp white · emerald — zero purple, non-emblem) */
+.btl-civic-ribbon {
+  height: 3px;
+  width: 100%;
+  background: linear-gradient(
+    90deg,
+    #B45309 0%,
+    #D97706 28%,
+    #F7F9FC 50%,
+    #0E7A5F 72%,
+    #0B5D48 100%
+  );
+}
+
+/* Rich Civic Navy Hero Surface */
+.btl-hero-surface {
+  background: linear-gradient(135deg, #0A1D30 0%, #0F2942 52%, #163B5E 100%);
+  position: relative;
+}
+
+/* Subtle architectural drafting pattern inside hero */
+.btl-hero-grid {
+  background-image:
+    linear-gradient(to right, rgba(255, 255, 255, 0.045) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.045) 1px, transparent 1px);
+  background-size: 36px 36px;
+}
+
+/* Elevated Cards & Bento Tiles */
 .btl-card {
   background-color: var(--btl-surface);
-  border: 1px solid var(--btl-border);
+  border: 1.5px solid var(--btl-border);
   border-radius: 16px;
   box-shadow: var(--btl-shadow-card);
+  transition: border-color 0.2s var(--btl-ease), box-shadow 0.2s var(--btl-ease), transform 0.2s var(--btl-ease);
 }
 
 .btl-card-raised {
   background-color: var(--btl-surface);
-  border: 1px solid var(--btl-border);
-  border-radius: 16px;
+  border: 1.5px solid var(--btl-border);
+  border-radius: 18px;
   box-shadow: var(--btl-shadow-raised);
+}
+
+.btl-bento {
+  border-radius: 18px;
+  border: 1.5px solid var(--btl-border);
+  box-shadow: var(--btl-shadow-card);
+  transition: transform 0.22s var(--btl-ease), box-shadow 0.22s var(--btl-ease), border-color 0.22s var(--btl-ease);
+}
+
+.btl-bento:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--btl-shadow-hover);
+  border-color: rgba(15, 41, 66, 0.35);
+}
+
+.btl-bento-dark {
+  background: linear-gradient(145deg, #0A1D30 0%, #0F2942 60%, #163656 100%);
+  border: 1.5px solid rgba(255, 255, 255, 0.14);
+  color: #FFFFFF;
+}
+
+.btl-bento-dark:hover {
+  border-color: rgba(230, 244, 240, 0.45);
+}
+
+/* Tactile Animated Buttons */
+.btl-btn-primary {
+  position: relative;
+  overflow: hidden;
+  transition: transform 0.16s var(--btl-ease), background-color 0.16s var(--btl-ease), box-shadow 0.16s var(--btl-ease);
+}
+
+.btl-btn-primary::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(110deg, transparent 25%, rgba(255, 255, 255, 0.18) 50%, transparent 75%);
+  transform: translateX(-110%);
+  transition: transform 0.55s var(--btl-ease);
+  pointer-events: none;
+}
+
+.btl-btn-primary:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 6px 14px -4px rgba(10, 29, 48, 0.28);
+}
+
+.btl-btn-primary:hover:not(:disabled)::after {
+  transform: translateX(110%);
+}
+
+.btl-btn-primary:active:not(:disabled),
+.btl-btn-tactile:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+.btl-btn-tactile {
+  transition: transform 0.15s var(--btl-ease), background-color 0.15s var(--btl-ease), border-color 0.15s var(--btl-ease), box-shadow 0.15s var(--btl-ease);
+}
+
+.btl-btn-tactile:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 10px -4px rgba(10, 29, 48, 0.18);
+}
+
+/* Dropzone interactive hover / drag pulse */
+@keyframes btlDragPulse {
+  0%, 100% {
+    box-shadow: 0 0 0 0 rgba(14, 122, 95, 0.28);
+  }
+  50% {
+    box-shadow: 0 0 0 6px rgba(14, 122, 95, 0.08);
+  }
+}
+
+.btl-dropzone-active {
+  animation: btlDragPulse 1.4s ease-in-out infinite;
+}
+
+/* Gentle upload arrow float on dropzone hover */
+.btl-dropzone:hover .btl-upload-icon {
+  transform: translateY(-3px);
+}
+
+.btl-upload-icon {
+  transition: transform 0.22s var(--btl-ease);
+}
+
+/* Live pulsing status indicator dot */
+@keyframes btlStatusPing {
+  0% {
+    transform: scale(1);
+    opacity: 0.7;
+  }
+  80%, 100% {
+    transform: scale(2.3);
+    opacity: 0;
+  }
+}
+
+.btl-live-ping {
+  animation: btlStatusPing 2.2s cubic-bezier(0, 0, 0.2, 1) infinite;
 }
 
 /* Eraser-style drafting-paper dot-grid background */
 .diagram-stage {
-  background-color: var(--btl-canvas);
-  background-image: radial-gradient(var(--btl-diagram-dot) 1px, transparent 1px);
+  background-color: #F4F7FB;
+  background-image: radial-gradient(var(--btl-diagram-dot) 1.15px, transparent 1.15px);
   background-size: 20px 20px;
 }
 
 .diagram-node {
   background-color: var(--btl-surface);
-  border: 1px solid var(--btl-border);
+  border: 1.5px solid var(--btl-border);
   border-radius: 12px;
   box-shadow: var(--btl-shadow-node);
+  transition: transform 0.2s var(--btl-ease), border-color 0.2s var(--btl-ease);
 }
 
+.diagram-node:hover {
+  transform: translateY(-2px);
+  border-color: var(--btl-border-strong);
+}
+
+/* Animated navbar tab indicator */
+@keyframes btlTabBarIn {
+  from {
+    transform: scaleX(0.35);
+    opacity: 0.4;
+  }
+  to {
+    transform: scaleX(1);
+    opacity: 1;
+  }
+}
+
+.btl-tab-bar {
+  transform-origin: center;
+  animation: btlTabBarIn 0.22s var(--btl-ease) both;
+}
+
+/* Dropdown menu reveal */
+@keyframes btlMenuDrop {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.btl-menu-drop {
+  animation: btlMenuDrop 0.16s var(--btl-ease) both;
+}
+
+/* High-contrast visible focus rings */
 .focus-ring:focus-visible,
 a:focus-visible,
 button:focus-visible,
@@ -149,10 +327,11 @@ textarea:focus-visible {
   outline-offset: 2px;
 }
 
-/* Utility bar links/buttons need high-contrast white focus ring on #0A1D30 */
 .btl-utility-strip a:focus-visible,
 .btl-utility-strip button:focus-visible,
-.btl-utility-strip select:focus-visible {
+.btl-utility-strip select:focus-visible,
+.btl-hero-surface a:focus-visible,
+.btl-hero-surface button:focus-visible {
   outline: 2px solid #FFFFFF;
   outline-offset: 2px;
 }
@@ -177,11 +356,11 @@ textarea:focus-visible {
   box-shadow: var(--btl-shadow-raised);
 }
 
-/* Smooth reveal for verification result stage */
+/* Smooth reveal for verification result stage & tabs */
 @keyframes btlFadeSlideIn {
   from {
     opacity: 0;
-    transform: translateY(6px);
+    transform: translateY(8px);
   }
   to {
     opacity: 1;
@@ -190,7 +369,7 @@ textarea:focus-visible {
 }
 
 .btl-reveal {
-  animation: btlFadeSlideIn 0.25s var(--btl-ease) both;
+  animation: btlFadeSlideIn 0.28s var(--btl-ease) both;
 }
 
 /* Global reduced-motion compliance */
@@ -204,7 +383,15 @@ textarea:focus-visible {
     scroll-behavior: auto !important;
   }
 
-  .btl-reveal {
-    animation: none;
+  .btl-reveal,
+  .btl-tab-bar,
+  .btl-menu-drop,
+  .btl-live-ping,
+  .btl-dropzone-active {
+    animation: none !important;
+  }
+
+  .btl-btn-primary::after {
+    display: none;
   }
 }

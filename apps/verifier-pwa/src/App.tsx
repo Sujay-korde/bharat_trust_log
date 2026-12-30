@@ -31,6 +31,7 @@ function readInitialContrast(): boolean {
 export const App: React.FC = () => {
   const [activeTab, setActiveTab] = useState<AppTab>("verify");
   const [focusedDept, setFocusedDept] = useState<DeptSection | null>(null);
+  const [pendingBundleJson, setPendingBundleJson] = useState<string | null>(null);
   const [aboutOpen, setAboutOpen] = useState(false);
   const [textScale, setTextScale] = useState<TextScale>(readInitialTextScale);
   const [highContrast, setHighContrast] = useState<boolean>(readInitialContrast);
@@ -54,7 +55,7 @@ export const App: React.FC = () => {
     try {
       window.localStorage.setItem(TEXT_SCALE_KEY, String(textScale));
     } catch {
-      // Safe fallback when localStorage is unavailable
+      // Safe fallback
     }
   }, [textScale]);
 
@@ -67,7 +68,7 @@ export const App: React.FC = () => {
     try {
       window.localStorage.setItem(HIGH_CONTRAST_KEY, highContrast ? "high" : "normal");
     } catch {
-      // Safe fallback when localStorage is unavailable
+      // Safe fallback
     }
   }, [highContrast]);
 
@@ -82,7 +83,17 @@ export const App: React.FC = () => {
   const handleSelectScenario = (dept: DeptSection) => {
     setFocusedDept(dept);
     setActiveTab("demo");
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    if (typeof window !== "undefined" && typeof window.scrollTo === "function") {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+  };
+
+  const handleVerifyBundleFromManage = (json: string) => {
+    setPendingBundleJson(json);
+    setActiveTab("verify");
+    if (typeof window !== "undefined" && typeof window.scrollTo === "function") {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
   };
 
   return (
@@ -100,17 +111,26 @@ export const App: React.FC = () => {
         onToggleHighContrast={() => setHighContrast((prev) => !prev)}
         onOpenAboutLimits={() => setAboutOpen(true)}
       >
-        {activeTab === "verify" && (
-          <VerifierView
-            isOnline={isOnline}
-            onOpenAboutLimits={() => setAboutOpen(true)}
-            onSelectScenario={handleSelectScenario}
-          />
-        )}
-        {activeTab === "demo" && (
-          <DemoConsoleView isOnline={isOnline} focusSection={focusedDept} />
-        )}
-        {activeTab === "monitors" && <MonitorsView />}
+        <div key={activeTab} className="btl-reveal">
+          {activeTab === "verify" && (
+            <VerifierView
+              isOnline={isOnline}
+              onOpenAboutLimits={() => setAboutOpen(true)}
+              onSelectScenario={handleSelectScenario}
+              onGoToManage={() => handleSelectScenario("revenue")}
+              initialBundleJson={pendingBundleJson}
+              onConsumeInitialBundle={() => setPendingBundleJson(null)}
+            />
+          )}
+          {activeTab === "demo" && (
+            <DemoConsoleView
+              isOnline={isOnline}
+              focusSection={focusedDept}
+              onVerifyBundle={handleVerifyBundleFromManage}
+            />
+          )}
+          {activeTab === "monitors" && <MonitorsView />}
+        </div>
       </AppShell>
 
       <AboutLimitsModal open={aboutOpen} onClose={() => setAboutOpen(false)} />

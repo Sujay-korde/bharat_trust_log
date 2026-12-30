@@ -247,6 +247,39 @@ export interface Translations {
   aboutLimits: { title: string; body: string }[];
   aboutPrototypeNotice: string;
   aboutRefFootnote: string;
+
+  // Upgraded navbar, bento grid, and workflow UX
+  navMenuToggle: string;
+  navQuickVerify: string;
+  navSubVerify: string;
+  navSubManage: string;
+  navSubAudit: string;
+  noFileYetPrefix: string;
+  noFileYetLink: string;
+  bentoBadgeOffline: string;
+  bentoStatZeroCalls: string;
+  bentoStatWitness: string;
+  bentoStatMaxFile: string;
+  bentoNoPiiOff: string;
+  bentoNoPiiOn: string;
+  bentoRtiTitle: string;
+  bentoRtiBody: string;
+  bentoLangTitle: string;
+  bentoLangBody: string;
+  step1Issue: string;
+  step2Proof: string;
+  step3Verify: string;
+  filterAll: string;
+  filterLookup: string;
+  btnCopyProof: string;
+  copiedLabel: string;
+  btnVerifyNow: string;
+  auditSummaryStatus: string;
+  auditSummaryAlerts: string;
+  auditSummaryOnline: string;
+  auditOnlineCountFmt: (online: number) => string;
+  auditStatusAttention: string;
+  auditStatusHealthy: string;
 }
 
 const EN: Translations = {
@@ -579,6 +612,38 @@ const EN: Translations = {
   aboutPrototypeNotice:
     "Synthetic prototype notice: Not an official government portal. Uses synthetic demo records only, with no real personal data, no live government APIs, and no blockchain or tokens.",
   aboutRefFootnote: "Reference Footnote (Model & Threat IDs)",
+
+  navMenuToggle: "Menu",
+  navQuickVerify: "Quick Verify",
+  navSubVerify: "Check proof files",
+  navSubManage: "Issue & get proof",
+  navSubAudit: "Live monitor alerts",
+  noFileYetPrefix: "No file yet?",
+  noFileYetLink: "Create one in Issue & Manage →",
+  bentoBadgeOffline: "100% Browser-Local Crypto",
+  bentoStatZeroCalls: "Network calls offline",
+  bentoStatWitness: "Witness quorum",
+  bentoStatMaxFile: "Max proof file",
+  bentoNoPiiOff: "Names & documents → Stay off-log",
+  bentoNoPiiOn: "Sealed fingerprint → Public log",
+  bentoRtiTitle: "30-Day RTI Deadline Check",
+  bentoRtiBody: "Flags overdue or late replies factually—without storing question or reply text.",
+  bentoLangTitle: "English, हिन्दी & मराठी",
+  bentoLangBody: "Switch instantly to simple, everyday language across every screen.",
+  step1Issue: "1. Issue Record",
+  step2Proof: "2. Get Proof File",
+  step3Verify: "3. Verify Offline",
+  filterAll: "All Sections",
+  filterLookup: "History & Proof",
+  btnCopyProof: "Copy JSON",
+  copiedLabel: "Copied!",
+  btnVerifyNow: "Verify This Proof Now →",
+  auditSummaryStatus: "Oversight Status",
+  auditSummaryAlerts: "Active Alerts",
+  auditSummaryOnline: "Monitors Online",
+  auditOnlineCountFmt: (online) => `${online} of 2 online`,
+  auditStatusAttention: "Attention Needed",
+  auditStatusHealthy: "Responding Normally",
 };
 
 const HI: Translations = {
@@ -906,6 +971,38 @@ const HI: Translations = {
   aboutPrototypeNotice:
     "नमूना प्रोटोटाइप सूचना: यह आधिकारिक सरकारी पोर्टल नहीं है। केवल नमूना डेटा है; कोई असली निजी जानकारी, सरकारी API या ब्लॉकचेन नहीं है।",
   aboutRefFootnote: "तकनीकी संदर्भ नोट (मॉडल व थ्रेट ID)",
+
+  navMenuToggle: "मेनू",
+  navQuickVerify: "तुरंत जाँचें",
+  navSubVerify: "प्रूफ फ़ाइल जाँचें",
+  navSubManage: "जारी करें व प्रूफ लें",
+  navSubAudit: "ताज़ा मॉनिटर अलर्ट",
+  noFileYetPrefix: "फ़ाइल नहीं है?",
+  noFileYetLink: "जारी करें टैब में नई बनाएँ →",
+  bentoBadgeOffline: "100% ब्राउज़र में जाँच",
+  bentoStatZeroCalls: "ऑफ़लाइन इंटरनेट कॉल",
+  bentoStatWitness: "गवाहों की मंज़ूरी",
+  bentoStatMaxFile: "अधिकतम फ़ाइल आकार",
+  bentoNoPiiOff: "नाम व कागज़ात → बाहर सुरक्षित",
+  bentoNoPiiOn: "सील्ड कोड → सार्वजनिक लॉग",
+  bentoRtiTitle: "30-दिन RTI समय-सीमा जाँच",
+  bentoRtiBody: "सवाल या जवाब का पाठ सेव किए बिना लेट जवाब की सूचना दिखाता है।",
+  bentoLangTitle: "English, हिन्दी व मराठी",
+  bentoLangBody: "पूरी वेबसाइट को तुरंत आसान भाषा में बदलें।",
+  step1Issue: "1. रिकॉर्ड बनाएँ",
+  step2Proof: "2. प्रूफ फ़ाइल लें",
+  step3Verify: "3. ऑफ़लाइन जाँचें",
+  filterAll: "सभी विभाग",
+  filterLookup: "इतिहास व प्रूफ",
+  btnCopyProof: "JSON कॉपी करें",
+  copiedLabel: "कॉपी हुआ!",
+  btnVerifyNow: "इस प्रूफ को अभी जाँचें →",
+  auditSummaryStatus: "निगरानी स्थिति",
+  auditSummaryAlerts: "सक्रिय अलर्ट",
+  auditSummaryOnline: "चालू मॉनिटर",
+  auditOnlineCountFmt: (online) => `2 में से ${online} चालू`,
+  auditStatusAttention: "ध्यान ज़रूरी",
+  auditStatusHealthy: "सामान्य जवाब",
 };
 
 const MR: Translations = {
@@ -1233,6 +1330,38 @@ const MR: Translations = {
   aboutPrototypeNotice:
     "नमुना प्रोटोटाइप सूचना: हे अधिकृत सरकारी पोर्टल नाही. यात फक्त नमुना माहिती आहे; खरी वैयक्तिक माहिती, सरकारी API किंवा ब्लॉकचेन नाही.",
   aboutRefFootnote: "तांत्रिक संदर्भ नोट (मॉडेल व थ्रेट ID)",
+
+  navMenuToggle: "मेनू",
+  navQuickVerify: "लगेच तपासा",
+  navSubVerify: "प्रूफ फाईल तपासा",
+  navSubManage: "काढा व प्रूफ घ्या",
+  navSubAudit: "ताज्या मॉनिटर सूचना",
+  noFileYetPrefix: "फाईल नाही का?",
+  noFileYetLink: "दाखले टॅबमध्ये नवीन बनवा →",
+  bentoBadgeOffline: "100% ब्राउझरमध्ये तपासणी",
+  bentoStatZeroCalls: "ऑफलाइन इंटरनेट कॉल",
+  bentoStatWitness: "साक्षीदार मंजुरी",
+  bentoStatMaxFile: "कमाल फाईल आकार",
+  bentoNoPiiOff: "नावे व कागदपत्रे → बाहेर सुरक्षित",
+  bentoNoPiiOn: "सील केलेला कोड → सार्वजनिक लॉग",
+  bentoRtiTitle: "30 दिवसांची RTI मुदत तपासणी",
+  bentoRtiBody: "प्रश्न किंवा उत्तराचा मजकूर न ठेवता उशीर झालेल्या उत्तराची सूचना देते.",
+  bentoLangTitle: "English, हिन्दी व मराठी",
+  bentoLangBody: "संपूर्ण वेबसाईट लगेच सोप्या भाषेत बदला.",
+  step1Issue: "1. दाखला काढा",
+  step2Proof: "2. प्रूफ फाईल घ्या",
+  step3Verify: "3. ऑफलाइन तपासा",
+  filterAll: "सर्व विभाग",
+  filterLookup: "इतिहास व प्रूफ",
+  btnCopyProof: "JSON कॉपी करा",
+  copiedLabel: "कॉपी झाले!",
+  btnVerifyNow: "ही प्रूफ फाईल लगेच तपासा →",
+  auditSummaryStatus: "देखरेख स्थिती",
+  auditSummaryAlerts: "सक्रिय सूचना",
+  auditSummaryOnline: "चालू मॉनिटर",
+  auditOnlineCountFmt: (online) => `2 पैकी ${online} चालू`,
+  auditStatusAttention: "लक्ष देणे गरजेचे",
+  auditStatusHealthy: "सुरळीत चालू",
 };
 
 export const TRANSLATIONS: Record<Lang, Translations> = {

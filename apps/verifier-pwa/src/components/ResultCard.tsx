@@ -5,6 +5,7 @@ import type { VerificationResult } from "../crypto/types";
 interface ResultCardProps {
   result: VerificationResult;
   keySourceLabel: string;
+  isTestKeyset?: boolean;
 }
 
 function submissionClassStyle(cls: string): string {
@@ -14,7 +15,11 @@ function submissionClassStyle(cls: string): string {
   return "border-[#0E7A5F]/30 bg-[#E6F4F0] text-[#0E7A5F]";
 }
 
-export const ResultCard: React.FC<ResultCardProps> = ({ result, keySourceLabel }) => {
+export const ResultCard: React.FC<ResultCardProps> = ({
+  result,
+  keySourceLabel,
+  isTestKeyset = false,
+}) => {
   const [detailsOpen, setDetailsOpen] = useState(false);
 
   if (!result.verified || !result.summary) {
@@ -46,11 +51,18 @@ export const ResultCard: React.FC<ResultCardProps> = ({ result, keySourceLabel }
               </p>
             </div>
           </div>
-          {result.reasonCode && (
-            <span className="inline-flex w-fit shrink-0 rounded bg-[#B91C1C] px-2.5 py-1 font-mono text-xs font-semibold text-white">
-              {result.reasonCode}
-            </span>
-          )}
+          <div className="flex flex-wrap items-center gap-2">
+            {isTestKeyset && (
+              <span className="inline-flex w-fit shrink-0 rounded-full border border-[#B45309]/50 bg-[#FEF3C7] px-2.5 py-0.5 text-xs font-bold text-[#92400E]">
+                Test Vector Keyset — Not Live Trust Anchor
+              </span>
+            )}
+            {result.reasonCode && (
+              <span className="inline-flex w-fit shrink-0 rounded bg-[#B91C1C] px-2.5 py-1 font-mono text-xs font-semibold text-white">
+                {result.reasonCode}
+              </span>
+            )}
+          </div>
         </div>
 
         <div className="space-y-4 p-5">
@@ -140,6 +152,14 @@ export const ResultCard: React.FC<ResultCardProps> = ({ result, keySourceLabel }
           </div>
 
           <div className="flex flex-wrap items-center gap-1.5">
+            {isTestKeyset && (
+              <span
+                data-testid="result-test-keyset-badge"
+                className="inline-flex rounded-full border border-[#B45309]/50 bg-[#FEF3C7] px-2.5 py-0.5 text-xs font-bold text-[#92400E]"
+              >
+                Test Vector Keyset — Not Live Trust Anchor
+              </span>
+            )}
             <span
               className={`inline-flex rounded-full border px-2.5 py-0.5 text-xs font-semibold ${submissionClassStyle(s.submissionClass)}`}
             >

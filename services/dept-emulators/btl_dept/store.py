@@ -458,15 +458,41 @@ class DeptStore:
             conn.close()
 
     def list_outbox_by_states(self, states: tuple[str, ...]) -> list[OutboxRow]:
-        """List outbox rows matching any of the given states."""
-        placeholders = ",".join("?" for _ in states)
+        """List outbox rows matching any of the given states in FIFO enqueue order."""
+        valid_states = frozenset({"Pending", "Retrying", "Submitted", "Included", "Dead-Letter"})
+        unique_states = tuple(dict.fromkeys(states))
+        if not unique_states or any(s not in valid_states for s in unique_states):
+            raise ValueError("Unsupported outbox state filter.")
         conn = connect_dept_db(self._db_path)
         try:
-            rows = conn.execute(
-                f"SELECT * FROM dept_outbox WHERE state IN ({placeholders}) "  # noqa: S608
-                "ORDER BY first_queued_at_utc ASC, event_id ASC;",
-                states,
-            ).fetchall()
+            if len(unique_states) == 1:
+                rows = conn.execute(
+                    "SELECT * FROM dept_outbox WHERE state = ? "
+                    "ORDER BY first_queued_at_utc ASC, rowid ASC;",
+                    unique_states,
+                ).fetchall()
+            elif len(unique_states) == 2:
+                rows = conn.execute(
+                    "SELECT * FROM dept_outbox WHERE state IN (?, ?) "
+                    "ORDER BY first_queued_at_utc ASC, rowid ASC;",
+                    unique_states,
+                ).fetchall()
+            elif len(unique_states) == 3:
+                rows = conn.execute(
+                    "SELECT * FROM dept_outbox WHERE state IN (?, ?, ?) "
+                    "ORDER BY first_queued_at_utc ASC, rowid ASC;",
+                    unique_states,
+                ).fetchall()
+            else:
+                padded = (
+                    *unique_states,
+                    *(unique_states[-1] for _ in range(5 - len(unique_states))),
+                )
+                rows = conn.execute(
+                    "SELECT * FROM dept_outbox WHERE state IN (?, ?, ?, ?, ?) "
+                    "ORDER BY first_queued_at_utc ASC, rowid ASC;",
+                    padded,
+                ).fetchall()
             return [_row_to_outbox(r) for r in rows]
         finally:
             conn.close()

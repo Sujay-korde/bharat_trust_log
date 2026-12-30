@@ -847,3 +847,40 @@ def test_seed_synthetic_idempotent_and_zero_pii_leak(tmp_path: Path) -> None:
                 dconn.close()
     finally:
         stack.stop_all()
+
+
+def test_outbox_fifo_order_on_identical_timestamp(tmp_path: Path) -> None:
+    """Outbox preserves strict enqueue (rowid) FIFO order when timestamps tie on Windows ticks."""
+    from btl_dept.store import OutboxRow, init_dept_db
+
+    db_path = tmp_path / "fifo_outbox.db"
+    init_dept_db(db_path)
+    store = DeptStore(db_path)
+    tied_ts = "2026-12-30T10:00:00.000000Z"
+
+    conn = connect_dept_db(db_path)
+    try:
+        with write_tx(conn):
+            for eid in ("evt-land-z-first", "evt-land-a-second", "evt-land-m-third"):
+                store.insert_outbox_in_tx(
+                    conn,
+                    OutboxRow(
+                        source="urn:btl:dept:mh-land-demo",
+                        event_id=eid,
+                        envelope_json="{}",
+                        canonical_hash="0" * 64,
+                        state="Pending",
+                        attempts=0,
+                        next_attempt_at_utc=tied_ts,
+                        last_error_code=None,
+                        receipt_json=None,
+                        bundle_json=None,
+                        first_queued_at_utc=tied_ts,
+                        record_ref="urn:btl:land:fifo-01",
+                    ),
+                )
+    finally:
+        conn.close()
+
+    ordered = [r.event_id for r in store.list_outbox_by_states(("Pending", "Retrying"))]
+    assert ordered == ["evt-land-z-first", "evt-land-a-second", "evt-land-m-third"]

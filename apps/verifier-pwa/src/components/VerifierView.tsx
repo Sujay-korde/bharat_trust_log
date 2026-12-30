@@ -214,7 +214,16 @@ export const VerifierView: React.FC<VerifierViewProps> = ({ isOnline, referenceN
             <label htmlFor="bundle-json-input" className="text-xs font-semibold text-[#334E68]">
               Or paste DM-12 Proof Bundle JSON
             </label>
-            <div className="flex items-center gap-2 text-xs">
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              {keysetMode === "golden" && (
+                <span
+                  data-testid="test-keyset-badge"
+                  role="status"
+                  className="inline-flex items-center rounded-full border border-[#B45309]/50 bg-[#FEF3C7] px-2.5 py-0.5 text-[11px] font-bold text-[#92400E]"
+                >
+                  Test Vector Keyset — Not Live Trust Anchor
+                </span>
+              )}
               <span className="text-[#334E68]">Keyset:</span>
               <select
                 aria-label="Pinned keyset selection"
@@ -232,6 +241,7 @@ export const VerifierView: React.FC<VerifierViewProps> = ({ isOnline, referenceN
             value={bundleText}
             onChange={(e) => {
               setBundleText(e.target.value);
+              setKeysetMode("live");
               setFileError(null);
             }}
             rows={7}
@@ -255,6 +265,7 @@ export const VerifierView: React.FC<VerifierViewProps> = ({ isOnline, referenceN
               type="button"
               onClick={() => {
                 setBundleText("");
+                setKeysetMode("live");
                 setResult(null);
                 setFileError(null);
               }}
@@ -267,7 +278,13 @@ export const VerifierView: React.FC<VerifierViewProps> = ({ isOnline, referenceN
       </section>
 
       {/* Verification Output */}
-      {result && <ResultCard result={result} keySourceLabel={keySourceLabel} />}
+      {result && (
+        <ResultCard
+          result={result}
+          keySourceLabel={keySourceLabel}
+          isTestKeyset={keysetMode === "golden"}
+        />
+      )}
 
       {/* Optional Online Refresh Enhancement (FS-12) */}
       {result?.verified && result.summary && (

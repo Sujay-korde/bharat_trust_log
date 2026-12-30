@@ -26,6 +26,8 @@ npm run build      # tsc --noEmit && vite build -> dist/ (includes sw.js)
 npm run preview    # serves dist/ + proxies on http://127.0.0.1:4173
 ```
 
+> **Security headers note (`vite preview` vs. `nginx.conf`):** Browsers ignore `frame-ancestors 'none'` inside HTML `<meta http-equiv="Content-Security-Policy">` tags. Therefore `vite.config.ts` attaches strict HTTP response headers (`Content-Security-Policy`, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`) to `preview.headers`, mirroring `nginx.conf` (which also repeats them on `location = /sw.js`). Same-origin Vite proxies (`/api/*`) are dev/preview-only helpers; `dist/sw.js` explicitly bypasses all `/api/*` paths and cross-origin requests so API responses are never cached.
+
 Run tests:
 
 ```bash

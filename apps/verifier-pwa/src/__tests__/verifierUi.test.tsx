@@ -174,4 +174,37 @@ describe("Stage E4.2 — Offline-First Verifier UI (TEST-05, TEST-10, FS-12)", (
     expect(String(fetchSpy.mock.calls[0]?.[0])).toContain("/api/btl/v1/records/");
     expect(String(fetchSpy.mock.calls[1]?.[0])).toBe("/api/btl/v1/checkpoints/latest");
   });
+
+  it("E5.1 keyset-switch guard: golden sample shows amber badge and pasted JSON always resets to live pinnedKeys.json", async () => {
+    const fetchSpy = vi.spyOn(globalThis, "fetch");
+    render(<VerifierView isOnline={false} referenceNowSec={GOLDEN_TIMESTAMP_UNIX + 60} />);
+
+    // Load golden sample -> unmistakable amber Test Vector Keyset badge appears
+    fireEvent.click(screen.getByRole("button", { name: /Load Golden Sample Bundle/i }));
+    await screen.findByTestId("verification-result-card");
+    expect(screen.getByTestId("test-keyset-badge")).toHaveTextContent(
+      "Test Vector Keyset — Not Live Trust Anchor"
+    );
+    expect(screen.getByTestId("result-test-keyset-badge")).toHaveTextContent(
+      "Test Vector Keyset — Not Live Trust Anchor"
+    );
+    const keysetSelect = screen.getByLabelText(/Pinned keyset selection/i) as HTMLSelectElement;
+    expect(keysetSelect.value).toBe("golden");
+
+    // Capture the golden JSON, then paste it into the textarea -> MUST reset to "live" pinnedKeys.json
+    const textarea = screen.getByLabelText(/Or paste DM-12 Proof Bundle JSON/i) as HTMLTextAreaElement;
+    const goldenJson = textarea.value;
+    fireEvent.change(textarea, { target: { value: goldenJson + " " } });
+    expect(keysetSelect.value).toBe("live");
+    expect(screen.queryByTestId("test-keyset-badge")).not.toBeInTheDocument();
+
+    // Clicking Verify now verifies against LIVE pinnedKeys.json -> fails closed (NOT_VERIFIED)
+    fireEvent.click(screen.getByRole("button", { name: /Verify Bundle Offline/i }));
+    await waitFor(() => {
+      const card = screen.getByTestId("verification-result-card");
+      expect(card).toHaveAttribute("data-verdict", "NOT_VERIFIED");
+      expect(card.textContent).toMatch(/VC_PROOF_INVALID|VC_SIGNER_NOT_PINNED|WITNESS_QUORUM_NOT_MET/);
+    });
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
 });

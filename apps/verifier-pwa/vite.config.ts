@@ -1,3 +1,4 @@
+import path from "node:path";
 import { defineConfig, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
@@ -109,16 +110,42 @@ const LOCAL_PROXIES = {
   },
 };
 
+const STRICT_SECURITY_HEADERS = {
+  "Content-Security-Policy":
+    "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'",
+  "X-Content-Type-Options": "nosniff",
+  "X-Frame-Options": "DENY",
+  "Referrer-Policy": "no-referrer",
+};
+
+const pinnedKeysOverride = process.env.BTL_PINNED_KEYS_OVERRIDE;
+
 export default defineConfig({
   plugins: [react(), tailwindcss(), btlOfflineSwPlugin()],
+  resolve: pinnedKeysOverride
+    ? {
+        alias: [
+          {
+            find: /^(?:.*[/\\])?pinnedKeys\.json$/,
+            replacement: path.resolve(pinnedKeysOverride),
+          },
+        ],
+      }
+    : undefined,
   server: {
     host: "127.0.0.1",
     port: 4173,
+    headers: {
+      "X-Content-Type-Options": "nosniff",
+      "X-Frame-Options": "DENY",
+      "Referrer-Policy": "no-referrer",
+    },
     proxy: LOCAL_PROXIES,
   },
   preview: {
     host: "127.0.0.1",
     port: 4173,
+    headers: STRICT_SECURITY_HEADERS,
     proxy: LOCAL_PROXIES,
   },
   build: {

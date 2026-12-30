@@ -6,7 +6,7 @@ PYTEST ?= .venv/bin/pytest
 RUFF ?= .venv/bin/ruff
 MYPY ?= .venv/bin/mypy
 
-.PHONY: keys schemas seed test lint typecheck reset serve-core dev demo-faults web-dev web-build web-test
+.PHONY: keys schemas seed test lint typecheck reset serve-core dev demo-faults web-dev web-build web-test bench e2e smoke
 
 keys:
 	$(PYTHON) scripts/gen_dev_keys.py
@@ -32,7 +32,17 @@ reset:
 serve-core:
 	PYTHONPATH=.:services/btl-core $(PYTHON) -m uvicorn btl_core.main:create_app --factory --host 127.0.0.1 --port 8000
 
-dev: serve-core
+dev:
+	$(PYTHON) scripts/dev_stack.py --with-pwa --seed
+
+smoke:
+	$(PYTHON) scripts/dev_stack.py --smoke-test
+
+bench:
+	$(PYTHON) scripts/run_benchmarks.py
+
+e2e:
+	$(PYTHON) tests/e2e/pw_live_e2e.py
 
 demo-faults:
 	$(PYTHON) scripts/simulate_faults.py --drill all

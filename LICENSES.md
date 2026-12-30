@@ -68,7 +68,18 @@
 | `hypothesis` | `6.179.0` | Dev | `MPL-2.0` | Property-based fuzz testing |
 | `ruff` | `0.17.8` | Dev | `MIT` | Linter & static hygiene checks |
 | `mypy` | `2.5.0` | Dev | `MIT` | Strict static type checker |
-| `iniconfig` / `packaging` / `pluggy` / `pygments` / `colorama` / `sortedcontainers` / `pathspec` / `mypy-extensions` / `librt` / `ast-serialize` | Installed in `.venv` | Dev (transitive) | `MIT` / `BSD-2-Clause` / `Apache-2.0` | Test, lint, and typecheck support libraries |
+| `iniconfig` | `2.3.1` | Dev (transitive) | `MIT` | Pytest INI config parser |
+| `packaging` | `26.4` | Runtime/Dev (transitive) | `Apache-2.0 OR BSD-2-Clause` | Version/specifier parsing for `limits` & `pytest` |
+| `pluggy` | `1.7.0` | Dev (transitive) | `MIT` | Pytest plugin hook engine |
+| `pygments` | `2.21.1` | Dev (transitive) | `BSD-2-Clause` | Pytest traceback formatting |
+| `colorama` | `0.4.6` | Dev (transitive, Windows) | `BSD-3-Clause` | Terminal ANSI support on Windows |
+| `sortedcontainers` | `2.4.0` | Dev (transitive) | `Apache-2.0` | Support dependency for `hypothesis` |
+| `pathspec` | `1.1.1` | Dev (transitive) | `MPL-2.0` | Path matching for `mypy` |
+| `mypy-extensions` | `1.2.0` | Dev (transitive) | `MIT` | Type extensions for `mypy` |
+| `librt` | `0.17.0` | Dev (transitive) | `MIT` | Support runtime for `mypy` |
+| `ast-serialize` | `0.13.1` | Dev (transitive) | `MIT` | AST serialization helper for `mypy` |
+
+> *E5 Verification-Only Tooling (not in `uv.lock` runtime):* `playwright==1.66.1` (`Apache-2.0`) + `greenlet==3.5.6` (`MIT`) installed in local `.venv` only for Stage E5.1 live Chrome E2E (`tests/e2e/pw_live_e2e.py`, reuses system Chrome, zero Chromium download). `bandit` (`Apache-2.0`) and `pip-audit` (`Apache-2.0`) executed ephemerally via `uvx` (`pip-audit`: 0 known vulnerabilities in `uv.lock` runtime deps).
 
 ## Frontend Runtime & Dev Dependencies (`apps/verifier-pwa/package.json`, Stage E4)
 
@@ -77,6 +88,7 @@
 | `@noble/ed25519` | `3.3.0` | Runtime | `MIT` | Pure-JS Ed25519 signature verification (Web Crypto SHA-512 via `verifyAsync`) |
 | `react` | `19.3.1` | Runtime | `MIT` | Offline-first PWA UI library |
 | `react-dom` | `19.3.1` | Runtime | `MIT` | DOM renderer for React |
+| `scheduler` | `0.28.0` | Runtime (transitive) | `MIT` | Cooperative scheduler required by `react-dom` |
 | `tailwindcss` | `4.3.5` | Dev/Build | `MIT` | Utility-first CSS framework (civic non-purple design tokens) |
 | `@tailwindcss/vite` | `4.3.5` | Dev/Build | `MIT` | Vite integration plugin for Tailwind CSS v4 |
 | `vite` | `6.4.6` | Dev/Build | `MIT` | Static bundler, dev/preview same-origin proxies & custom local-only `sw.js` plugin |
@@ -91,6 +103,17 @@
 | `@types/react-dom` | `19.3.0` | Dev | `MIT` | TypeScript types for React DOM |
 
 > *Note:* Instead of adding `vite-plugin-pwa` (+150 transitive Workbox packages), `apps/verifier-pwa/vite.config.ts` emits a minimal self-contained `dist/sw.js` precaching ONLY local build output assets (zero external runtime dependencies or network requests).
+
+### `package-lock.json` SPDX Summary & E5 `npm audit` Dev-Advisory Mitigation (2026-12-30)
+- **Production runtime (`npm audit --omit=dev`):** `4` packages (`@noble/ed25519`, `react`, `react-dom`, `scheduler`) — **100% `MIT`**, **0 vulnerabilities** (`EXIT=0`).
+- **Dev/build/test tree:** `251` packages (`217 MIT`, `12 MPL-2.0`, `8 ISC`, `6 Apache-2.0`, `2 BSD-2-Clause`, `2 BSD-3-Clause`, `1 MIT-0`, `1 0BSD`, `1 CC-BY-4.0`, `1 BlueOak-1.0.0`) — zero copyleft (`GPL`/`AGPL`) licenses.
+- **Dev-only `npm audit` advisories (5 total: 1 moderate, 2 high, 2 critical — frozen for `v0.1-proto`, NOT shipped in `dist/`):**
+  - `@vitest/mocker` (`moderate`, via `vitest`): `GHSA-82fw-gwwq-j7x9` (CWE-22), `GHSA-qxg6-89mg-rqv8` (CWE-94/116/306) — test mock server only; fix requires `vitest@5.1.2` (major).
+  - `tinypool` (`critical`, via `vitest`): `GHSA-5gmw-xhrv-c9v3` (CWE-1321), `GHSA-85c8-ppgw-ccpr` (CWE-94/1321) — local Vitest worker pool only; fix requires `vitest@5.1.2` (major).
+  - `vitest` (`critical`, direct devDep): aggregates `@vitest/mocker` + `tinypool` + `GHSA-82fw-gwwq-j7x9` — never executes in browser/runtime `dist/`; fix requires `vitest@5.1.2` (major).
+  - `parse5` (`high`, via `jsdom`): `GHSA-wp8c-jm64-5g84` (CWE-248 DoS) — local jsdom HTML parser in Vitest only; fix requires `jsdom@31.3.0` (major).
+  - `jsdom` (`high`, direct devDep): via `parse5` — never executes in browser/runtime `dist/`; fix requires `jsdom@31.3.0` (major).
+  - **Mitigation decision:** Kept frozen at `vitest@3.2.7` / `jsdom@26.1.0` for `v0.1-proto` (user approved); none of these packages are bundled into `apps/verifier-pwa/dist/`, and tests only parse trusted local synthetic fixtures. Revisit major upgrades post-R4 (`M6`).
 
 ## Security & Supply-Chain Inspection Summary (2026-12-29)
 - Scanned all `*.sh`, `*.ps1`, `*.py`, `*.js`, `*.mjs`, `*.ts`, `*.bat`, `*.cmd` files in `.agents/skills/`.

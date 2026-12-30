@@ -133,6 +133,41 @@ async def issue_certificate(request: Request, payload: IssueCertRequest) -> dict
 
 
 @router.get(
+    "/dept/bundles/{event_id}",
+    status_code=200,
+    summary="Demo holder-wallet download for signed DM-12 proof bundle (TB-1 only)",
+    responses={
+        200: {"description": "Included DM-12 proof bundle JSON."},
+        202: {"description": "Outbox event queued/submitted; proof bundle pending quorum."},
+        404: {"description": "Event not found in local department outbox."},
+    },
+)
+async def get_proof_bundle(request: Request, event_id: str) -> JSONResponse:
+    """Return unmodified DM-12 proof bundle once Included (synthetic demo helper).
+
+    Confidential nonce_b64 stays strictly inside TB-1/holder wallet and is never
+    sent to TB-2 or written to logs/errors.
+    """
+    store: DeptStore = request.app.state.store
+    item = store.get_outbox_item(event_id)
+    if item is None:
+        raise DeptError("EVENT_NOT_FOUND", "Outbox event was not found.", 404)
+    if item.state != "Included" or not item.bundle_json:
+        return JSONResponse(
+            status_code=202,
+            content={"event_id": event_id, "state": item.state},
+            headers={"Retry-After": "2", "Cache-Control": "no-store"},
+        )
+    import json
+
+    return JSONResponse(
+        status_code=200,
+        content=json.loads(item.bundle_json),
+        headers={"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"},
+    )
+
+
+@router.get(
     "/dept/inbox/{mock_inbox_handle}",
     status_code=200,
     summary="Read local off-log mock citizen alert inbox messages (COMP-12)",

@@ -72,6 +72,7 @@ const ALLOWED_BUNDLE_KEYS = new Set([
   "inclusion_proof_b64",
   "checkpoint",
   "holder_pubkey_b64",
+  "proof_kind",
   "record_doc",
   "proof",
 ]);
@@ -359,16 +360,65 @@ export async function verifyProofBundle(
   }
 
   // 3. W3C VC 2.0 DataIntegrityProof (eddsa-jcs-2022) on DM-12 bundle
-  let operatorPubBytes: Uint8Array;
+  // Accepts either:
+  //   (a) pinned TB-2 log operator key (when TB-2 signs), OR
+  //   (b) owning issuer's active pinned "service" key (when TB-1 bundles locally
+  //       so nonce N never leaves TB-1, matching btl_dept/adapter.py).
+  const issuerId =
+    typeof eventData.issuer_id === "string"
+      ? eventData.issuer_id
+      : event.source.startsWith("urn:btl:dept:")
+        ? event.source.slice("urn:btl:dept:".length)
+        : "";
+
+  const proofVm =
+    typeof parsed.proof.verificationMethod === "string"
+      ? parsed.proof.verificationMethod
+      : "";
+  const proofVmFragment = proofVm.includes("#") ? proofVm.split("#").pop() ?? "" : "";
+
+  let bundleSignerKeyId: string | null = null;
+  let bundleSignerPubB64: string | null = null;
+  let bundleSignerLabel = "pinned operator key";
+
+  if (proofVmFragment === pinnedKeys.operator.key_id || proofVm === `urn:btl:operator:${pinnedKeys.operator.key_id}#${pinnedKeys.operator.key_id}`) {
+    bundleSignerKeyId = pinnedKeys.operator.key_id;
+    bundleSignerPubB64 = pinnedKeys.operator.public_key_b64;
+  } else if (proofVmFragment && issuerId) {
+    const resolvedService = resolveIssuerKey(
+      pinnedKeys,
+      issuerId,
+      proofVmFragment,
+      options.keyRegistrySnapshot
+    );
+    if (
+      resolvedService &&
+      resolvedService.role === "service" &&
+      resolvedService.status !== "revoked"
+    ) {
+      bundleSignerKeyId = resolvedService.key_id;
+      bundleSignerPubB64 = resolvedService.public_key_b64;
+      bundleSignerLabel = `pinned issuer service key (${issuerId})`;
+    }
+  }
+
+  if (!bundleSignerKeyId || !bundleSignerPubB64) {
+    const msg =
+      "Bundle W3C VC 2.0 proof verificationMethod is not signed by the pinned operator key or the owning issuer's active service key.";
+    checks.push({ id: "vc_proof", label: "W3C VC 2.0 proof (eddsa-jcs-2022)", status: "fail", detail: msg });
+    return failClosed(checks, "VC_SIGNER_NOT_PINNED", msg);
+  }
+
+  let bundleSignerPubBytes: Uint8Array;
   try {
-    operatorPubBytes = base64ToBytesStrict(pinnedKeys.operator.public_key_b64);
+    bundleSignerPubBytes = base64ToBytesStrict(bundleSignerPubB64);
   } catch {
-    const msg = "Pinned operator public key is invalid.";
+    const msg = "Pinned bundle signer public key is invalid.";
     checks.push({ id: "vc_proof", label: "W3C VC 2.0 proof (eddsa-jcs-2022)", status: "fail", detail: msg });
     return failClosed(checks, "INVALID_OPERATOR_KEY", msg);
   }
 
-  const vcOk = await verifyDataIntegrityProof(parsed, operatorPubBytes);
+  const vcOk = await verifyDataIntegrityProof(parsed, bundleSignerPubBytes);
   if (!vcOk) {
     const msg =
       "Bundle W3C VC 2.0 eddsa-jcs-2022 DataIntegrityProof failed verification (possible tampering or @context injection).";
@@ -379,16 +429,10 @@ export async function verifyProofBundle(
     id: "vc_proof",
     label: "W3C VC 2.0 proof (eddsa-jcs-2022)",
     status: "pass",
-    detail: `Verified with pinned operator key (${pinnedKeys.operator.key_id}).`,
+    detail: `Verified with ${bundleSignerLabel} (${bundleSignerKeyId}).`,
   });
 
   // 4. CloudEvent RFC 8785 Ed25519 signatures + signer policy + revocation-at-leaf_index
-  const issuerId =
-    typeof eventData.issuer_id === "string"
-      ? eventData.issuer_id
-      : event.source.startsWith("urn:btl:dept:")
-        ? event.source.slice("urn:btl:dept:".length)
-        : "";
 
   const signatures: SignatureEntry[] = [];
   for (const rawSig of event.signatures) {

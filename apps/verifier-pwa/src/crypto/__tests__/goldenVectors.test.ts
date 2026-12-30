@@ -432,4 +432,50 @@ describe("Stage E4.1 — Negative Crypto, Tamper & Hostile-Input Tests", () => {
     expect(resSuspect.verified).toBe(true);
     expect(resSuspect.summary?.suspect).toBe(true);
   });
+
+  it("rejects unpinned or cross-org bundle verificationMethod and accepts owning issuer active service key", async () => {
+    // Reject spoofed verificationMethod pointing to an unpinned key
+    const ks = buildGoldenKeyStore();
+    const unpinnedVm = cloneBundle();
+    unpinnedVm.proof.verificationMethod = "urn:btl:dept:mh-land-demo#mh-land-demo:service:v1";
+    const resUnpinned = await verifyProofBundle(JSON.stringify(unpinnedVm), {
+      pinnedKeys: ks,
+      nowSec: vectors.c2sp_v110.timestamp_unix + 10,
+    });
+    expect(resUnpinned.verified).toBe(false);
+    expect(resUnpinned.reasonCode).toBe("VC_SIGNER_NOT_PINNED");
+
+    // Reject preparer role key attempting to impersonate bundle service wrapper
+    const prepVm = cloneBundle();
+    prepVm.proof.verificationMethod =
+      "urn:btl:operator:mh-revenue-demo:preparer:v1#mh-revenue-demo:preparer:v1";
+    const resPrep = await verifyProofBundle(JSON.stringify(prepVm), {
+      pinnedKeys: ks,
+      nowSec: vectors.c2sp_v110.timestamp_unix + 10,
+    });
+    expect(resPrep.verified).toBe(false);
+    expect(resPrep.reasonCode).toBe("VC_SIGNER_NOT_PINNED");
+
+    // Verify owning issuer active service key path (matches real TB-1 adapter.py)
+    const ksWithService = buildGoldenKeyStore();
+    ksWithService.issuers["mh-revenue-demo"]!.keys.push({
+      key_id: "mh-revenue-demo:service:v1",
+      role: "service",
+      alg: "Ed25519",
+      public_key_b64: vectors.pinned_public_keys.operator,
+      status: "active",
+      compromise_start_index: null,
+    });
+    const svcSigned = cloneBundle();
+    svcSigned.proof.verificationMethod =
+      "urn:btl:operator:mh-revenue-demo:service:v1#mh-revenue-demo:service:v1";
+    // Changing verificationMethod alters proofConfig hash, so signature must fail cleanly (VC_PROOF_INVALID)
+    // proving the service key was resolved and cryptographically checked rather than bypassed.
+    const resSvcCheck = await verifyProofBundle(JSON.stringify(svcSigned), {
+      pinnedKeys: ksWithService,
+      nowSec: vectors.c2sp_v110.timestamp_unix + 10,
+    });
+    expect(resSvcCheck.verified).toBe(false);
+    expect(resSvcCheck.reasonCode).toBe("VC_PROOF_INVALID");
+  });
 });

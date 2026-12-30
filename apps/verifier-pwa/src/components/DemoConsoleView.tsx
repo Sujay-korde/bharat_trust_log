@@ -35,7 +35,7 @@ export const DemoConsoleView: React.FC<{ isOnline: boolean }> = ({ isOnline }) =
   // Citizen Dispute helper
   const [dispRef, setDispRef] = useState("");
   const [dispEventId, setDispEventId] = useState("");
-  const [dispReason, setDispReason] = useState("DISCREPANCY_REPORTED");
+  const [dispReason, setDispReason] = useState("FACTUAL_ERROR");
   const [dispOut, setDispOut] = useState<string | null>(null);
   const [dispErr, setDispErr] = useState<string | null>(null);
 
@@ -157,6 +157,19 @@ export const DemoConsoleView: React.FC<{ isOnline: boolean }> = ({ isOnline }) =
       setLookupOut(JSON.stringify(json, null, 2));
     } catch (err) {
       setLookupErr(err instanceof Error ? err.message : "Proof lookup failed.");
+    }
+  };
+
+  const handleFetchBundle = async () => {
+    setLookupErr(null);
+    setLookupOut(null);
+    try {
+      const res = await fetch(`/api/rev/dept/bundles/${encodeURIComponent(lookupEventId.trim())}`);
+      const json = (await res.json()) as Record<string, unknown>;
+      if (!res.ok) throw new Error(`HTTP ${res.status}: ${JSON.stringify(json)}`);
+      setLookupOut(JSON.stringify(json, null, 2));
+    } catch (err) {
+      setLookupErr(err instanceof Error ? err.message : "DM-12 bundle download failed.");
     }
   };
 
@@ -332,11 +345,18 @@ export const DemoConsoleView: React.FC<{ isOnline: boolean }> = ({ isOnline }) =
             </label>
             <label className="block text-xs font-medium text-[#334E68]">
               Reason Code
-              <input
+              <select
                 value={dispReason}
                 onChange={(e) => setDispReason(e.target.value)}
                 className="focus-ring mt-1 w-full rounded border border-[#E2E8F0] bg-white px-2 py-1.5 font-mono text-xs text-[#0F2942]"
-              />
+              >
+                <option value="FACTUAL_ERROR">FACTUAL_ERROR</option>
+                <option value="UNAUTHORIZED_ISSUE">UNAUTHORIZED_ISSUE</option>
+                <option value="ALTERED_CONTENT">ALTERED_CONTENT</option>
+                <option value="MISSING_RECORD">MISSING_RECORD</option>
+                <option value="DUPLICATE_ISSUE">DUPLICATE_ISSUE</option>
+                <option value="PROCEDURAL_LAPSE">PROCEDURAL_LAPSE</option>
+              </select>
             </label>
             <button
               type="submit"
@@ -462,6 +482,14 @@ export const DemoConsoleView: React.FC<{ isOnline: boolean }> = ({ isOnline }) =
               className="focus-ring rounded-lg border border-[#0F2942]/30 bg-white px-3 py-1.5 text-xs font-semibold text-[#0F2942] hover:bg-[#F7F9FC] disabled:opacity-50"
             >
               Get Proof
+            </button>
+            <button
+              type="button"
+              onClick={() => void handleFetchBundle()}
+              disabled={!lookupEventId.trim()}
+              className="focus-ring rounded-lg bg-[#0E7A5F] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#0B5D48] disabled:opacity-50"
+            >
+              Get DM-12 Bundle
             </button>
           </div>
         </div>

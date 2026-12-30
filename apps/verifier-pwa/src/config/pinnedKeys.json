@@ -1,0 +1,244 @@
+﻿{
+    "schema_version":  "1.0",
+    "synthetic_demo_only":  true,
+    "warning":  "PUBLIC KEYS ONLY — SYNTHETIC DEMO FIXTURES (ADR-12/A02). ZERO PRIVATE KEYS.",
+    "origin":  "btl.demo.local/log/v1",
+    "log_id":  "btl-demo-log-v1",
+    "coverage_start_date":  "2026-12-30",
+    "min_witness_quorum":  2,
+    "operator":  {
+                     "key_id":  "btl-operator:operator:v1",
+                     "alg":  "Ed25519",
+                     "public_key_b64":  "Dfj35j8weHknJMI/58LekYWOekGQoPxKqlkMQ8/naoU="
+                 },
+    "witnesses":  {
+                      "tb3-witness-1":  {
+                                            "witness_name":  "tb3-witness-1",
+                                            "key_id":  "tb3-witness-1:v1",
+                                            "c2sp_key_id_hex":  "0d79001b",
+                                            "public_key_b64":  "McmBMaUIV428qWlUbVKpNeDixMF+tUiOnShvI1RqJMI="
+                                        },
+                      "tb3-witness-2":  {
+                                            "witness_name":  "tb3-witness-2",
+                                            "key_id":  "tb3-witness-2:v1",
+                                            "c2sp_key_id_hex":  "7d6248df",
+                                            "public_key_b64":  "7jtcngTlyeWlMGuOL7Xiz/+M6TwTWxF5dmCklRsyLmM="
+                                        },
+                      "tb3-witness-3":  {
+                                            "witness_name":  "tb3-witness-3",
+                                            "key_id":  "tb3-witness-3:v1",
+                                            "c2sp_key_id_hex":  "c1939b81",
+                                            "public_key_b64":  "imEYrPa01yK+lUv33Cku5z82r5ld0gwIUrzKNZ2MdWc="
+                                        }
+                  },
+    "issuers":  {
+                    "mh-revenue-demo":  {
+                                            "org_id":  "mh-revenue-demo",
+                                            "service_id":  "tb1-rev",
+                                            "coverage_start_date":  "2026-12-30",
+                                            "allowed_event_types":  [
+                                                                        "gov.record.issued",
+                                                                        "gov.record.corrected",
+                                                                        "gov.record.revoked",
+                                                                        "gov.record.reinstated",
+                                                                        "gov.record.dispute.resolved",
+                                                                        "gov.issuer.key.registered",
+                                                                        "gov.issuer.key.rotated",
+                                                                        "gov.issuer.key.revoked"
+                                                                    ],
+                                            "keys":  [
+                                                         {
+                                                             "key_id":  "mh-revenue-demo:preparer:v1",
+                                                             "role":  "preparer",
+                                                             "alg":  "Ed25519",
+                                                             "public_key_b64":  "pDVcNYK/1l4cHToXEQZ5D0LGYZR0KxG6keoBNbWjn00=",
+                                                             "status":  "active",
+                                                             "compromise_start_index":  null
+                                                         },
+                                                         {
+                                                             "key_id":  "mh-revenue-demo:approver:v1",
+                                                             "role":  "approver",
+                                                             "alg":  "Ed25519",
+                                                             "public_key_b64":  "6WHMItQKlwQZdTppN8/ux6oYTpHkb/YeTcfi0g+DPUk=",
+                                                             "status":  "active",
+                                                             "compromise_start_index":  null
+                                                         },
+                                                         {
+                                                             "key_id":  "mh-revenue-demo:service:v1",
+                                                             "role":  "service",
+                                                             "alg":  "Ed25519",
+                                                             "public_key_b64":  "qk3yfBE4N+hM8go81qsK9FhN/gkzMgxaQoDwGtID0I4=",
+                                                             "status":  "active",
+                                                             "compromise_start_index":  null
+                                                         },
+                                                         {
+                                                             "key_id":  "mh-revenue-demo:officer:v1",
+                                                             "role":  "officer",
+                                                             "alg":  "Ed25519",
+                                                             "public_key_b64":  "j7ktXANKIbkRL6gyX0wP7g3tAaJA5SkFEeoxm5aJe8E=",
+                                                             "status":  "active",
+                                                             "compromise_start_index":  null
+                                                         },
+                                                         {
+                                                             "key_id":  "mh-revenue-demo:key_admin:v1",
+                                                             "role":  "key_admin",
+                                                             "alg":  "Ed25519",
+                                                             "public_key_b64":  "KD+GmhobUvrcl5H8MZ+vLLfAKbJrMti+k8sjhyN6RGc=",
+                                                             "status":  "active",
+                                                             "compromise_start_index":  null
+                                                         },
+                                                         {
+                                                             "key_id":  "mh-revenue-demo:security_auth:v1",
+                                                             "role":  "security_auth",
+                                                             "alg":  "Ed25519",
+                                                             "public_key_b64":  "BjiZLNoi4Qa0E6dRk6zBbC555LqFgiMW4BQxwFBFTiU=",
+                                                             "status":  "active",
+                                                             "compromise_start_index":  null
+                                                         },
+                                                         {
+                                                             "key_id":  "mh-revenue-demo:reviewer:v1",
+                                                             "role":  "reviewer",
+                                                             "alg":  "Ed25519",
+                                                             "public_key_b64":  "lOl2i6I+Thtqtm/skhfyH26aTx3DPpilX/ZtGK5+tS4=",
+                                                             "status":  "active",
+                                                             "compromise_start_index":  null
+                                                         }
+                                                     ]
+                                        },
+                    "mh-land-demo":  {
+                                         "org_id":  "mh-land-demo",
+                                         "service_id":  "tb1-land",
+                                         "coverage_start_date":  "2026-12-30",
+                                         "allowed_event_types":  [
+                                                                     "gov.land.registration.recorded",
+                                                                     "gov.land.mutation.initiated",
+                                                                     "gov.land.notice.issued",
+                                                                     "gov.land.notice.served",
+                                                                     "gov.land.objection.recorded",
+                                                                     "gov.land.mutation.certified",
+                                                                     "gov.land.ror.updated",
+                                                                     "gov.land.mutation.corrected",
+                                                                     "gov.issuer.key.registered",
+                                                                     "gov.issuer.key.rotated",
+                                                                     "gov.issuer.key.revoked"
+                                                                 ],
+                                         "keys":  [
+                                                      {
+                                                          "key_id":  "mh-land-demo:preparer:v1",
+                                                          "role":  "preparer",
+                                                          "alg":  "Ed25519",
+                                                          "public_key_b64":  "CnI4AEMmDR2SypBgiwo0WRv22O61PUCTg+JWmtWKQaQ=",
+                                                          "status":  "active",
+                                                          "compromise_start_index":  null
+                                                      },
+                                                      {
+                                                          "key_id":  "mh-land-demo:approver:v1",
+                                                          "role":  "approver",
+                                                          "alg":  "Ed25519",
+                                                          "public_key_b64":  "TGOaAPcM/XznzaO3zVftJXAgm2PokUjiDdfn4t6NOso=",
+                                                          "status":  "active",
+                                                          "compromise_start_index":  null
+                                                      },
+                                                      {
+                                                          "key_id":  "mh-land-demo:service:v1",
+                                                          "role":  "service",
+                                                          "alg":  "Ed25519",
+                                                          "public_key_b64":  "aFqSrhZVuP5fc7lAh7ST92F+JU7bILkhVT0XEsP0Bk4=",
+                                                          "status":  "active",
+                                                          "compromise_start_index":  null
+                                                      },
+                                                      {
+                                                          "key_id":  "mh-land-demo:officer:v1",
+                                                          "role":  "officer",
+                                                          "alg":  "Ed25519",
+                                                          "public_key_b64":  "gqrAHIEWD16o8o6CimX5ODcYeNJyScwmhiFyXO5Xrtw=",
+                                                          "status":  "active",
+                                                          "compromise_start_index":  null
+                                                      },
+                                                      {
+                                                          "key_id":  "mh-land-demo:key_admin:v1",
+                                                          "role":  "key_admin",
+                                                          "alg":  "Ed25519",
+                                                          "public_key_b64":  "x7BqezP/XXwsKdh6keDlBDO8DccxZyjvdPq5Wh4/It4=",
+                                                          "status":  "active",
+                                                          "compromise_start_index":  null
+                                                      },
+                                                      {
+                                                          "key_id":  "mh-land-demo:security_auth:v1",
+                                                          "role":  "security_auth",
+                                                          "alg":  "Ed25519",
+                                                          "public_key_b64":  "xEE2wmLs5PBH44pTajNGDUKt3K1ZCVXT69vybcsFqgc=",
+                                                          "status":  "active",
+                                                          "compromise_start_index":  null
+                                                      }
+                                                  ]
+                                     },
+                    "mh-rti-demo":  {
+                                        "org_id":  "mh-rti-demo",
+                                        "service_id":  "tb1-rti",
+                                        "coverage_start_date":  "2026-12-30",
+                                        "allowed_event_types":  [
+                                                                    "gov.rti.application.received",
+                                                                    "gov.rti.application.assigned",
+                                                                    "gov.rti.application.transferred",
+                                                                    "gov.rti.response.issued",
+                                                                    "gov.rti.response.supplemented",
+                                                                    "gov.rti.appeal.received",
+                                                                    "gov.rti.appeal.decided",
+                                                                    "gov.issuer.key.registered",
+                                                                    "gov.issuer.key.rotated",
+                                                                    "gov.issuer.key.revoked"
+                                                                ],
+                                        "keys":  [
+                                                     {
+                                                         "key_id":  "mh-rti-demo:preparer:v1",
+                                                         "role":  "preparer",
+                                                         "alg":  "Ed25519",
+                                                         "public_key_b64":  "l9F+kVhnrMO8am/reZM1xaF+UJgZmovXHFT66Ju+DtI=",
+                                                         "status":  "active",
+                                                         "compromise_start_index":  null
+                                                     },
+                                                     {
+                                                         "key_id":  "mh-rti-demo:approver:v1",
+                                                         "role":  "approver",
+                                                         "alg":  "Ed25519",
+                                                         "public_key_b64":  "iOal9DmbaQRJkSZTXhHsfFCmjC9OKAZre1GYDSWOpi0=",
+                                                         "status":  "active",
+                                                         "compromise_start_index":  null
+                                                     },
+                                                     {
+                                                         "key_id":  "mh-rti-demo:service:v1",
+                                                         "role":  "service",
+                                                         "alg":  "Ed25519",
+                                                         "public_key_b64":  "jYcR/JjnSFYhNdLiCJc0AbKEwUPYO9px9sJlGPI4DW0=",
+                                                         "status":  "active",
+                                                         "compromise_start_index":  null
+                                                     },
+                                                     {
+                                                         "key_id":  "mh-rti-demo:officer:v1",
+                                                         "role":  "officer",
+                                                         "alg":  "Ed25519",
+                                                         "public_key_b64":  "6D2vX0gnI8xYuxKrrB1W24ExXFuylIjwGoGtaifEsKU=",
+                                                         "status":  "active",
+                                                         "compromise_start_index":  null
+                                                     },
+                                                     {
+                                                         "key_id":  "mh-rti-demo:key_admin:v1",
+                                                         "role":  "key_admin",
+                                                         "alg":  "Ed25519",
+                                                         "public_key_b64":  "AHAPuhE+agVwHbL/tUzyXxw6s9jugFxTcGbIu4ryCow=",
+                                                         "status":  "active",
+                                                         "compromise_start_index":  null
+                                                     },
+                                                     {
+                                                         "key_id":  "mh-rti-demo:security_auth:v1",
+                                                         "role":  "security_auth",
+                                                         "alg":  "Ed25519",
+                                                         "public_key_b64":  "ZwAhGVaeridbYNo6wCr+a5o6eHtqSPWDhhBZHB8cHsA=",
+                                                         "status":  "active",
+                                                         "compromise_start_index":  null
+                                                     }
+                                                 ]
+                                    }
+                }
+}

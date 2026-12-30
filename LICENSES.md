@@ -70,6 +70,28 @@
 | `mypy` | `2.5.0` | Dev | `MIT` | Strict static type checker |
 | `iniconfig` / `packaging` / `pluggy` / `pygments` / `colorama` / `sortedcontainers` / `pathspec` / `mypy-extensions` / `librt` / `ast-serialize` | Installed in `.venv` | Dev (transitive) | `MIT` / `BSD-2-Clause` / `Apache-2.0` | Test, lint, and typecheck support libraries |
 
+## Frontend Runtime & Dev Dependencies (`apps/verifier-pwa/package.json`, Stage E4)
+
+| Package | Version (`package-lock.json`) | Scope | License (SPDX) | Role |
+|---|---|---|---|---|
+| `@noble/ed25519` | `3.3.0` | Runtime | `MIT` | Pure-JS Ed25519 signature verification (Web Crypto SHA-512 via `verifyAsync`) |
+| `react` | `19.3.1` | Runtime | `MIT` | Offline-first PWA UI library |
+| `react-dom` | `19.3.1` | Runtime | `MIT` | DOM renderer for React |
+| `tailwindcss` | `4.3.5` | Dev/Build | `MIT` | Utility-first CSS framework (civic non-purple design tokens) |
+| `@tailwindcss/vite` | `4.3.5` | Dev/Build | `MIT` | Vite integration plugin for Tailwind CSS v4 |
+| `vite` | `6.4.6` | Dev/Build | `MIT` | Static bundler, dev/preview same-origin proxies & custom local-only `sw.js` plugin |
+| `@vitejs/plugin-react` | `4.7.0` | Dev/Build | `MIT` | React JSX/Fast Refresh Vite plugin |
+| `typescript` | `5.9.3` | Dev/Build | `Apache-2.0` | Strict TypeScript compiler (`tsc --noEmit`) |
+| `vitest` | `3.2.7` | Dev/Test | `MIT` | Unit & golden-vector parity test runner |
+| `jsdom` | `26.1.0` | Dev/Test | `MIT` | DOM environment for component tests |
+| `@testing-library/react` | `16.3.3` | Dev/Test | `MIT` | React UI behavioral testing (fail-closed & offline wording tests) |
+| `@testing-library/jest-dom` | `6.9.1` | Dev/Test | `MIT` | DOM assertion matchers for Vitest |
+| `@types/node` | `22.20.8` | Dev | `MIT` | Node.js type definitions for build/vector tests |
+| `@types/react` | `19.3.4` | Dev | `MIT` | TypeScript types for React |
+| `@types/react-dom` | `19.3.0` | Dev | `MIT` | TypeScript types for React DOM |
+
+> *Note:* Instead of adding `vite-plugin-pwa` (+150 transitive Workbox packages), `apps/verifier-pwa/vite.config.ts` emits a minimal self-contained `dist/sw.js` precaching ONLY local build output assets (zero external runtime dependencies or network requests).
+
 ## Security & Supply-Chain Inspection Summary (2026-12-29)
 - Scanned all `*.sh`, `*.ps1`, `*.py`, `*.js`, `*.mjs`, `*.ts`, `*.bat`, `*.cmd` files in `.agents/skills/`.
 - **Non-test scripts checked:** `rest-api-template.py`, `botec.py`, `quality-gate.mjs`, `core.py`, `design_system.py`, `preview.py`, `reasoning_contract.py`, `search.py`, `validate_data.py`.

@@ -1,0 +1,17 @@
+{
+  "name": "Bharat Trust Log — Offline Proof Verifier",
+  "short_name": "BTL Verifier",
+  "description": "Offline-first synthetic proof bundle verifier for Bharat Trust Log (SYNTHETIC DEMO ONLY).",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#F7F9FC",
+  "theme_color": "#0F2942",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

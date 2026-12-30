@@ -6,7 +6,7 @@ PYTEST ?= .venv/bin/pytest
 RUFF ?= .venv/bin/ruff
 MYPY ?= .venv/bin/mypy
 
-.PHONY: keys schemas seed test lint typecheck reset serve-core dev demo-faults
+.PHONY: keys schemas seed test lint typecheck reset serve-core dev demo-faults web-dev web-build web-test
 
 keys:
 	$(PYTHON) scripts/gen_dev_keys.py
@@ -36,3 +36,12 @@ dev: serve-core
 
 demo-faults:
 	$(PYTHON) scripts/simulate_faults.py --drill all
+
+web-dev:
+	cd apps/verifier-pwa && npm run dev
+
+web-build:
+	cd apps/verifier-pwa && npm run build
+
+web-test:
+	cd apps/verifier-pwa && npm test

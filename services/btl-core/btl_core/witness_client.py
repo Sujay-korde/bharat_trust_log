@@ -95,6 +95,54 @@ class HttpWitnessClient:
                 return val
         return self._default_token
 
+    def _verify_witness_latest_head(
+        self,
+        latest_body: Any,
+        *,
+        expected_origin: str,
+        new_tree_size: int,
+    ) -> int | None:
+        """Verify pinned C2SP cosignature & origin on GET /witness/v1/latest before catch-up."""
+        if not isinstance(latest_body, dict):
+            return None
+        w_name = latest_body.get("witness_name")
+        w_origin = latest_body.get("origin")
+        w_old_size = latest_body.get("tree_size")
+        w_root_b64 = latest_body.get("root_hash_b64")
+        w_ts = latest_body.get("timestamp_unix")
+        w_cosig = latest_body.get("cosignature_line")
+        if (
+            not isinstance(w_name, str)
+            or w_name not in self._pinned_keys
+            or w_origin != expected_origin
+            or not isinstance(w_old_size, int)
+            or isinstance(w_old_size, bool)
+            or not (0 < w_old_size < new_tree_size)
+            or not isinstance(w_root_b64, str)
+            or not isinstance(w_ts, int)
+            or isinstance(w_ts, bool)
+            or not isinstance(w_cosig, str)
+        ):
+            return None
+        try:
+            w_root_bytes = base64.b64decode(w_root_b64.encode("ascii"), validate=True)
+            if len(w_root_bytes) != 32:
+                return None
+            verify_cosignature_line(
+                line=w_cosig,
+                expected_witness_name=w_name,
+                pinned_pubkey=self._pinned_keys[w_name],
+                posix_sec=w_ts,
+                origin=w_origin,
+                tree_size=w_old_size,
+                root_hash=w_root_bytes,
+                witness_now_sec=w_ts,
+                max_clock_skew_sec=self._clock_skew_sec,
+            )
+        except (UnicodeEncodeError, binascii.Error, CosignatureError):
+            return None
+        return w_old_size
+
     async def _post_one(
         self,
         client: httpx.AsyncClient,
@@ -127,12 +175,15 @@ class HttpWitnessClient:
                 try:
                     latest_resp = await client.get(f"{base_url}/witness/v1/latest")
                     if latest_resp.status_code == 200:
-                        w_old_size = latest_resp.json().get("tree_size")
-                        if (
-                            isinstance(w_old_size, int)
-                            and not isinstance(w_old_size, bool)
-                            and 0 < w_old_size < tree_size
-                        ):
+                        expected_origin, _, _, _, _ = _extract_checkpoint_fields(
+                            str(payload["checkpoint_text"])
+                        )
+                        w_old_size = self._verify_witness_latest_head(
+                            latest_resp.json(),
+                            expected_origin=expected_origin,
+                            new_tree_size=tree_size,
+                        )
+                        if w_old_size is not None:
                             retry_proof = list(consistency_proof_fn(w_old_size, tree_size))
                 except (httpx.HTTPError, ValueError, RuntimeError):
                     retry_proof = None

@@ -63,7 +63,7 @@ def _serialize_org(org_row: Any, active_key_count: int) -> dict[str, Any]:
 def _require_onboarding_principal(request: Request, conn: sqlite3.Connection) -> str:
     token_rec = authenticate_bearer(request, conn)
     onboarding_org_id: str = request.app.state.onboarding_org_id
-    if token_rec.org_id != onboarding_org_id and token_rec.principal_role != "onboarding_auth":
+    if token_rec.org_id != onboarding_org_id or token_rec.principal_role != "onboarding_auth":
         raise ForbiddenError(
             "ONBOARDING_AUTH_REQUIRED",
             "Only onboarding_auth principal may perform this governance action.",

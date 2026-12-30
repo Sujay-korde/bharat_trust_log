@@ -38,6 +38,7 @@
 
 | Package | Version (`.venv` Py 3.12) | Scope | License (SPDX) | Role |
 |---|---|---|---|---|
+| `bharat-trust-log` | `0.1.0` | Project | Prototype repository (see `LICENSE` / team rules) | This BTL monorepo package |
 | `pydantic` | `2.14.4` (`>=2.7,<3.0`) | Runtime | `MIT` | Strict `extra="forbid"` CloudEvents v1.0 & 24-event schemas, Draft 2020-12 export |
 | `pydantic-core` | `2.50.5` | Runtime (transitive) | `MIT` | Pydantic v2 validation engine |
 | `annotated-types` | `0.9.0` | Runtime (transitive) | `MIT` | Type constraint metadata |

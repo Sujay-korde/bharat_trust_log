@@ -1,0 +1,185 @@
+{
+  "c2sp_v110": {
+    "checkpoint_text": "btl.demo.local/log/v1\n7\nGfzbPmVWzu0IpHLiwehlE8+7mYfQEavqi6cqc9va+7M=\n",
+    "cosignature_body": "cosignature/v1\ntime 1798627200\nbtl.demo.local/log/v1\n7\nGfzbPmVWzu0IpHLiwehlE8+7mYfQEavqi6cqc9va+7M=\n",
+    "cosignature_lines": [
+      "\u2014 tb3-witness-1 qgQSbQAAAABrNN+A59zzTJ/RhNoAuYXX03h88s1aVNxDbEfGa2gDT5SdK0dA4GTXEGIVzRNARdKoir6kLKOYAsp20POZrjTqRhMdDg==",
+      "\u2014 tb3-witness-2 OwiwgQAAAABrNN+AFJERsixb/3RMcy5Naw8ZOzZCdhJAq+C42yrz9j4/5WnHZ43tioMRb8q25ke51HJ6DluLuivO0aUMkeqwPdbpDg=="
+    ],
+    "origin": "btl.demo.local/log/v1",
+    "timestamp_unix": 1798627200
+  },
+  "commitment": {
+    "domain_tag_utf8": "BTL:v1",
+    "expected_commitment": "sha256:b483062c04bd692d6a40a6e1619480991bd1ebfa9b1c43a3a244d877f1e4cea3",
+    "holder_pubkey_sha256": "sha256:0eeeee26b858e2debfc27b387fd0ab10dd9b423552d20f151db4b080b1c94da0",
+    "nonce_b64": "ipTKEq6x+/0hACery+QKCPXE4gB9ICYtegpurD8D7Tk="
+  },
+  "hmac_uniqueness_tag": {
+    "expected_tag": "hmac-sha256:efa572c5ce3f8f4a20153429cae2e309bb367b2992edd91a9e46d219db5e33cb",
+    "hmac_secret_b64": "28hEve+f1AR0HOTEgnpx48B+aEXAEOeYmmcclDiw20U=",
+    "normalized_input": "parcel-mh-42",
+    "raw_input": "  Parcel-MH-42  "
+  },
+  "jcs_canonical_event_utf8": "{\"data\":{\"coverage_start_date\":\"2026-12-30\",\"decision_time\":\"2026-12-30T10:40:00Z\",\"holder_pubkey_sha256\":\"sha256:0eeeee26b858e2debfc27b387fd0ab10dd9b423552d20f151db4b080b1c94da0\",\"issuer_id\":\"mh-revenue-demo\",\"previous_event_id\":null,\"record_commitment\":\"sha256:b483062c04bd692d6a40a6e1619480991bd1ebfa9b1c43a3a244d877f1e4cea3\",\"record_type\":\"income_certificate\",\"record_version\":1,\"schema_version\":\"1.0\",\"submission_class\":\"NORMAL\",\"submission_time\":\"2026-12-30T10:40:00Z\",\"uniqueness_tag\":\"hmac-sha256:efa572c5ce3f8f4a20153429cae2e309bb367b2992edd91a9e46d219db5e33cb\"},\"datacontenttype\":\"application/json\",\"id\":\"evt-e4-vector-01\",\"signatures\":[{\"alg\":\"Ed25519\",\"key_id\":\"mh-revenue-demo:preparer:v1\",\"role\":\"preparer\",\"value\":\"zri2vx9ASx7RQZmqEtu5SBiQ02WfYq3MaLhDcGW2viu+o8n82+pEO9Gkt6rcR4jFYLFLBFd71vx9gyhq+DUeDQ==\"},{\"alg\":\"Ed25519\",\"key_id\":\"mh-revenue-demo:approver:v1\",\"role\":\"approver\",\"value\":\"CFvzqZbBAWqoSGpJrTRI4YjiMQLPFpdEXZIYkHdtXhgzyGqtluNgmGh/90b9EEamsxvSl/1su6+dOh6pdri4Cw==\"}],\"source\":\"urn:btl:dept:mh-revenue-demo\",\"specversion\":\"1.0\",\"subject\":\"urn:btl:cert:e4-vector-01\",\"time\":\"2026-12-30T10:40:00Z\",\"type\":\"gov.record.issued\"}",
+  "merkle_rfc9162": {
+    "consistency_proof_3_7_b64": [
+      "BQwLUr339WNlmRZgdFzMM0mufBBvOssGycvdBQtCvDs=",
+      "vFf7unfU5hxBQJ4RJ5Slz9PTVkgHEKJfq4xcsQWfR7k=",
+      "cwKJnnzjGzX3drjJ6+AEtOOvaTrz9bm0ra/ezq1EC0g=",
+      "GAlmWVB4KCbGol5ipn6AV3c9ObusA/QLYDxwUhy2ijI="
+    ],
+    "inclusion_proof_0_7_b64": [
+      "RV/b775nuPA4B2qXyzyRR/tT5pES6WPsdOBF2aT3ov4=",
+      "/PUmrJJYCndcWkgQzQ6WzlR/vLUgJ1Zvi2klW/eAzIM=",
+      "GAlmWVB4KCbGol5ipn6AV3c9ObusA/QLYDxwUhy2ijI="
+    ],
+    "leaf_index": 0,
+    "new_size": 7,
+    "old_size": 3,
+    "root_3_b64": "CAjURfTfhqILbpIIESYUFV0tXHUyyVkyCPL8pkPTtsw=",
+    "root_7_b64": "GfzbPmVWzu0IpHLiwehlE8+7mYfQEavqi6cqc9va+7M="
+  },
+  "note": "Deterministic synthetic vectors for E4 TypeScript @noble/ed25519 parity.",
+  "pinned_public_keys": {
+    "approver": "zIFCFV9K3PUS0R7R9erVrmEg5Twy6Cb2V3ulr5AOybU=",
+    "holder": "D/cAbsIhpcNAmnXJxBStGYKurFfMOm0xxr+CH9TvWLk=",
+    "operator": "gBckbI8yZ3Qu7TXHNsO/k09THaCN/unzGszfFe3LlU0=",
+    "preparer": "XbXWCjeyFUVLe71DClDve/Ez/op0NXSMruPDoW0Ge7w=",
+    "witnesses": {
+      "tb3-witness-1": {
+        "c2sp_key_id_hex": "aa04126d",
+        "public_key_b64": "cjVgz2cTKfPHlKsYxTG4IKLet/T3qMbHCkIB0JcPWdU="
+      },
+      "tb3-witness-2": {
+        "c2sp_key_id_hex": "3b08b081",
+        "public_key_b64": "/Ze2QGfXzkLHpvF9kAfZ06xQRF8+APR5TbEqXgpKYt4="
+      },
+      "tb3-witness-3": {
+        "c2sp_key_id_hex": "88e6ab25",
+        "public_key_b64": "AR1NU5ynULlBrLdVBVZnqGWbPC81wAZnH1kc36cRmtY="
+      }
+    }
+  },
+  "proof_bundle_dm12": {
+    "@context": [
+      "https://www.w3.org/ns/credentials/v2",
+      "https://btl.demo/contexts/v1"
+    ],
+    "bundle_version": "1.0",
+    "checkpoint": {
+      "extension_lines": [],
+      "origin": "btl.demo.local/log/v1",
+      "root_hash_b64": "GfzbPmVWzu0IpHLiwehlE8+7mYfQEavqi6cqc9va+7M=",
+      "timestamp": 1798627200,
+      "tree_size": 7,
+      "verified_witness_count": 2,
+      "witness_cosignatures": [
+        "\u2014 tb3-witness-1 qgQSbQAAAABrNN+A59zzTJ/RhNoAuYXX03h88s1aVNxDbEfGa2gDT5SdK0dA4GTXEGIVzRNARdKoir6kLKOYAsp20POZrjTqRhMdDg==",
+        "\u2014 tb3-witness-2 OwiwgQAAAABrNN+AFJERsixb/3RMcy5Naw8ZOzZCdhJAq+C42yrz9j4/5WnHZ43tioMRb8q25ke51HJ6DluLuivO0aUMkeqwPdbpDg=="
+      ]
+    },
+    "coverage_start_date": "2026-12-30",
+    "event": {
+      "data": {
+        "coverage_start_date": "2026-12-30",
+        "decision_time": "2026-12-30T10:40:00Z",
+        "holder_pubkey_sha256": "sha256:0eeeee26b858e2debfc27b387fd0ab10dd9b423552d20f151db4b080b1c94da0",
+        "issuer_id": "mh-revenue-demo",
+        "previous_event_id": null,
+        "record_commitment": "sha256:b483062c04bd692d6a40a6e1619480991bd1ebfa9b1c43a3a244d877f1e4cea3",
+        "record_type": "income_certificate",
+        "record_version": 1,
+        "schema_version": "1.0",
+        "submission_class": "NORMAL",
+        "submission_time": "2026-12-30T10:40:00Z",
+        "uniqueness_tag": "hmac-sha256:efa572c5ce3f8f4a20153429cae2e309bb367b2992edd91a9e46d219db5e33cb"
+      },
+      "datacontenttype": "application/json",
+      "id": "evt-e4-vector-01",
+      "signatures": [
+        {
+          "alg": "Ed25519",
+          "key_id": "mh-revenue-demo:preparer:v1",
+          "role": "preparer",
+          "value": "zri2vx9ASx7RQZmqEtu5SBiQ02WfYq3MaLhDcGW2viu+o8n82+pEO9Gkt6rcR4jFYLFLBFd71vx9gyhq+DUeDQ=="
+        },
+        {
+          "alg": "Ed25519",
+          "key_id": "mh-revenue-demo:approver:v1",
+          "role": "approver",
+          "value": "CFvzqZbBAWqoSGpJrTRI4YjiMQLPFpdEXZIYkHdtXhgzyGqtluNgmGh/90b9EEamsxvSl/1su6+dOh6pdri4Cw=="
+        }
+      ],
+      "source": "urn:btl:dept:mh-revenue-demo",
+      "specversion": "1.0",
+      "subject": "urn:btl:cert:e4-vector-01",
+      "time": "2026-12-30T10:40:00Z",
+      "type": "gov.record.issued"
+    },
+    "holder_pubkey_b64": "D/cAbsIhpcNAmnXJxBStGYKurFfMOm0xxr+CH9TvWLk=",
+    "id": "urn:btl:bundle:evt-e4-vector-01",
+    "inclusion_proof_b64": [
+      "RV/b775nuPA4B2qXyzyRR/tT5pES6WPsdOBF2aT3ov4=",
+      "/PUmrJJYCndcWkgQzQ6WzlR/vLUgJ1Zvi2klW/eAzIM=",
+      "GAlmWVB4KCbGol5ipn6AV3c9ObusA/QLYDxwUhy2ijI="
+    ],
+    "issuer": "urn:btl:operator:btl-operator:operator:v1",
+    "leaf_index": 0,
+    "nonce_b64": "ipTKEq6x+/0hACery+QKCPXE4gB9ICYtegpurD8D7Tk=",
+    "proof": {
+      "@context": [
+        "https://www.w3.org/ns/credentials/v2",
+        "https://btl.demo/contexts/v1"
+      ],
+      "created": "2026-12-30T10:40:00Z",
+      "cryptosuite": "eddsa-jcs-2022",
+      "proofPurpose": "assertionMethod",
+      "proofValue": "zL98UPwd2cSVNZTwzN1RP86FJhgY5ACxn7c8sWC8fftnKryjeUrsfNCvnLjt5piYJP92Tq2iSH78pEz2oK4X8us8",
+      "type": "DataIntegrityProof",
+      "verificationMethod": "urn:btl:operator:btl-operator:operator:v1#btl-operator:operator:v1"
+    },
+    "submission_class": "NORMAL",
+    "type": [
+      "VerifiableCredential",
+      "BtlProofBundle"
+    ]
+  },
+  "schema_version": "1.0",
+  "synthetic_demo_only": true,
+  "vc_document": {
+    "@context": [
+      "https://www.w3.org/ns/credentials/v2",
+      "https://btl.demo/contexts/v1"
+    ],
+    "credentialSubject": {
+      "holderPublicKeyB64": "D/cAbsIhpcNAmnXJxBStGYKurFfMOm0xxr+CH9TvWLk=",
+      "id": "urn:btl:cert:e4-vector-01",
+      "recordType": "income_certificate",
+      "syntheticClaims": {
+        "band": "SYNTH_BAND_A",
+        "cohort": 42
+      },
+      "version": 1
+    },
+    "id": "urn:btl:cert:e4-vector-01:v1",
+    "issuer": "urn:btl:dept:mh-revenue-demo",
+    "proof": {
+      "@context": [
+        "https://www.w3.org/ns/credentials/v2",
+        "https://btl.demo/contexts/v1"
+      ],
+      "created": "2026-12-30T10:40:00Z",
+      "cryptosuite": "eddsa-jcs-2022",
+      "proofPurpose": "assertionMethod",
+      "proofValue": "z4QkCM4KAYqE6NUwayagzsDRGCtQR2MUhq2aEYDVcYYtUXa7gmc71Yf8bVT6MWhZE8RB5pqMzzFsYi6LQ3s3AThTV",
+      "type": "DataIntegrityProof",
+      "verificationMethod": "urn:btl:dept:mh-revenue-demo#mh-revenue-demo:approver:v1"
+    },
+    "type": [
+      "VerifiableCredential",
+      "SyntheticGovRecord"
+    ],
+    "validFrom": "2026-12-30T10:40:00Z"
+  }
+}

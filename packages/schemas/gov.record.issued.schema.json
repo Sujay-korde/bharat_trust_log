@@ -17,6 +17,19 @@
       "title": "Decision Time",
       "type": "string"
     },
+    "holder_pubkey_sha256": {
+      "anyOf": [
+        {
+          "pattern": "^sha256:[0-9a-f]{64}$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Holder Pubkey Sha256"
+    },
     "issuer_id": {
       "maxLength": 128,
       "minLength": 1,

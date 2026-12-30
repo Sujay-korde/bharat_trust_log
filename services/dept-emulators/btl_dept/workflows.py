@@ -232,6 +232,8 @@ class DeptWorkflowService:
             if uniqueness_key
             else None
         )
+        holder_pub_raw = public_key_raw_bytes(holder_priv.public_key())
+        holder_pub_sha256 = "sha256:" + hashlib.sha256(holder_pub_raw).hexdigest()
         data = {
             **self._common_data(
                 decision_time=dec_dt,
@@ -241,6 +243,7 @@ class DeptWorkflowService:
             "record_type": record_type,
             "record_commitment": commitment,
             "uniqueness_tag": u_tag,
+            "holder_pubkey_sha256": holder_pub_sha256,
             "record_version": 1,
             "previous_event_id": None,
         }

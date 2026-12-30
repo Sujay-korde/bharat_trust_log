@@ -28,10 +28,10 @@ from typing import Any, Final
 import httpx
 from packages.btl_common.constants import BACKDATING_WINDOW_HOURS
 from packages.btl_crypto.commitment import (
-    CommitmentError,
     compute_commitment,
     compute_uniqueness_tag,
 )
+from packages.btl_crypto.errors import CommitmentError
 
 from btl_monitors.alert_store import AlertStore, format_utc
 from btl_monitors.config import DeptExportTarget, RecordMonitorSettings, decode_hmac_secret_b64
@@ -463,49 +463,88 @@ class RecordMonitor:
                     ):
                         new_alerts += 1
 
-            # 6. RTI overdue >30d factual evidence check (TEST-23, ADR-08)
+            # 6. RTI overdue >30d & responded-late factual evidence checks (TEST-23, ADR-08)
             for subject, rti_events in rti_by_subject.items():
-                has_response = any(
-                    e["event_type"] == "gov.rti.response.issued" for e in rti_events
-                )
-                if has_response:
+                rcv_events = [
+                    e for e in rti_events if e["event_type"] == "gov.rti.application.received"
+                ]
+                if not rcv_events:
                     continue
                 received_dates = [
-                    _parse_utc(str(e["data"]["decision_time"]))
-                    for e in rti_events
-                    if e["event_type"] == "gov.rti.application.received"
-                    and isinstance(e["data"].get("decision_time"), str)
-                ]
-                if not received_dates:
-                    continue
-                earliest_rcv = min(received_dates)
-                elapsed = now_dt - earliest_rcv
-                if elapsed > _RTI_OVERDUE_THRESHOLD:
-                    rcv_evt = next(
-                        e for e in rti_events if e["event_type"] == "gov.rti.application.received"
+                    _parse_utc(
+                        e["accepted_at"]
+                        if e["submission_class"] == "NORMAL"
+                        else str(e["data"].get("decision_time") or e["accepted_at"])
                     )
-                    if self._store.record_alert(
-                        dedup_key=f"rti_overdue_30d:{subject}",
-                        monitor_type="record",
-                        alert_code="RTI_overdue_30d",
-                        severity="MEDIUM",
-                        org_id=str(rcv_evt["data"].get("issuer_id", "mh-rti-demo")),
-                        record_ref=subject,
-                        event_id=rcv_evt["event_id"],
-                        leaf_index=rcv_evt["leaf_index"],
-                        checkpoint_size=checkpoint_size,
-                        mismatch_summary=(
-                            f"Elapsed {elapsed.days} days since logged RTI receipt with no logged "
-                            "response; factual timing evidence only, not a legal compliance ruling."
-                        ),
-                        evidence={
-                            "received_at_utc": format_utc(earliest_rcv),
-                            "evaluated_at_utc": now_iso,
-                            "elapsed_days": elapsed.days,
-                        },
-                        created_at_utc=now_iso,
-                    ):
-                        new_alerts += 1
+                    for e in rcv_events
+                ]
+                earliest_rcv = min(received_dates)
+                rcv_evt = rcv_events[0]
+
+                resp_events = [
+                    e for e in rti_events if e["event_type"] == "gov.rti.response.issued"
+                ]
+                if resp_events:
+                    resp_dates = [
+                        _parse_utc(
+                            e["accepted_at"]
+                            if e["submission_class"] == "NORMAL"
+                            else str(e["data"].get("decision_time") or e["accepted_at"])
+                        )
+                        for e in resp_events
+                    ]
+                    earliest_resp = min(resp_dates)
+                    resp_elapsed = earliest_resp - earliest_rcv
+                    if resp_elapsed > _RTI_OVERDUE_THRESHOLD:
+                        resp_evt = resp_events[0]
+                        if self._store.record_alert(
+                            dedup_key=f"rti_responded_late:{subject}",
+                            monitor_type="record",
+                            alert_code="RTI_responded_late",
+                            severity="MEDIUM",
+                            org_id=str(resp_evt["data"].get("issuer_id", "mh-rti-demo")),
+                            record_ref=subject,
+                            event_id=resp_evt["event_id"],
+                            leaf_index=resp_evt["leaf_index"],
+                            checkpoint_size=checkpoint_size,
+                            mismatch_summary=(
+                                f"Logged RTI response appeared {resp_elapsed.days} days after "
+                                "logged receipt; factual timing evidence only, not a legal "
+                                "compliance ruling."
+                            ),
+                            evidence={
+                                "received_at_utc": format_utc(earliest_rcv),
+                                "responded_at_utc": format_utc(earliest_resp),
+                                "elapsed_days": resp_elapsed.days,
+                            },
+                            created_at_utc=now_iso,
+                        ):
+                            new_alerts += 1
+                    continue
+
+                elapsed = now_dt - earliest_rcv
+                if elapsed > _RTI_OVERDUE_THRESHOLD and self._store.record_alert(
+                    dedup_key=f"rti_overdue_30d:{subject}",
+                    monitor_type="record",
+                    alert_code="RTI_overdue_30d",
+                    severity="MEDIUM",
+                    org_id=str(rcv_evt["data"].get("issuer_id", "mh-rti-demo")),
+                    record_ref=subject,
+                    event_id=rcv_evt["event_id"],
+                    leaf_index=rcv_evt["leaf_index"],
+                    checkpoint_size=checkpoint_size,
+                    mismatch_summary=(
+                        f"Elapsed {elapsed.days} days since logged RTI receipt with no logged "
+                        "response; factual timing evidence only, not a legal compliance ruling."
+                    ),
+                    evidence={
+                        "received_at_utc": format_utc(earliest_rcv),
+                        "evaluated_at_utc": now_iso,
+                        "elapsed_days": elapsed.days,
+                    },
+                    created_at_utc=now_iso,
+                ):
+                    new_alerts += 1
 
         self._last_degraded_sources = degraded_sources
         self._last_poll_utc = now_iso

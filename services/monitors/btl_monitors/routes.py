@@ -33,7 +33,8 @@ async def list_alerts(
     summary="Return monitor health, coverage state (OK/ALERTS/DEGRADED), and disclaimer",
 )
 async def get_status(request: Request) -> dict[str, Any]:
-    return request.app.state.monitor.get_status()
+    status: dict[str, Any] = request.app.state.monitor.get_status()
+    return status
 
 
 @router.get("/healthz", status_code=200, summary="Monitor liveness probe (IF-INT-02)")

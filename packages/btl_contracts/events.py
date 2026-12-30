@@ -354,6 +354,9 @@ class RecordIssuedData(BaseEventData):
     record_type: RecordType
     record_commitment: Sha256Commitment
     uniqueness_tag: HmacSha256Tag | None = None
+    # Optional SHA-256 commitment to raw 32-byte ephemeral holder Ed25519 pubkey (ADR-02)
+    # Format: "sha256:" + sha256(raw_32b_ed25519_pubkey).hexdigest()
+    holder_pubkey_sha256: Sha256Commitment | None = None
     record_version: StrictLiteralOne
     previous_event_id: None = None
 

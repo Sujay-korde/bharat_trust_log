@@ -9,6 +9,7 @@ audit logs (NF05).
 from __future__ import annotations
 
 import hashlib
+import hmac
 import json
 import sqlite3
 from collections.abc import Callable, Iterator
@@ -38,6 +39,7 @@ from packages.btl_crypto.c2sp_witness import sign_inclusion_receipt
 from packages.btl_crypto.canonical import (
     canonicalize,
     decode_ed25519_public_key,
+    public_key_raw_bytes,
     verify_envelope_signatures,
 )
 from packages.btl_crypto.errors import (
@@ -344,6 +346,11 @@ class IngestionService:
                         code="WRONG_ENDPOINT_EVENT_TYPE",
                         message="Event type must be submitted via its dedicated endpoint.",
                     )
+                if envelope.data.issuer_id != org.org_id:
+                    raise ForbiddenError(
+                        code="ISSUER_ID_MISMATCH",
+                        message="Event issuer_id must match authenticated organization.",
+                    )
                 allowed_types = set(json.loads(org.allowed_event_types_json))
                 if envelope.type not in allowed_types:
                     raise ForbiddenError(
@@ -377,13 +384,12 @@ class IngestionService:
                 except (SignatureVerificationError, CryptoError) as exc:
                     raise InvalidSignaturesError(exc.message) from exc
 
-                # Step 8: Lifecycle transition & active uniqueness_tag validation
-                accepted_at = self._clock().astimezone(UTC)
+                # Step 8: 3-timestamp rule (+300s future skew & 24h NORMAL backdating window)
+                accepted_at = self._check_timestamps(
+                    envelope.data.decision_time, envelope.data.submission_class
+                )
+                # Step 9: Lifecycle transition & active uniqueness_tag validation
                 if drop_append_for_test:
-                    # Validate transition/timestamps without mutating DM-06/DM-08 (FS-03 fault hook)
-                    self._check_timestamps(
-                        envelope.data.decision_time, envelope.data.submission_class
-                    )
                     receipt = self._make_receipt(envelope.id, canonical_hash, accepted_at)
                     ctx.idem_repo.insert(
                         IdempotencyRecord(
@@ -412,11 +418,6 @@ class IngestionService:
                     )
                 except sqlite3.IntegrityError as exc:
                     raise DuplicateUniquenessTagError() from exc
-
-                # Step 9: 3-timestamp rule (+300s future skew & 24h NORMAL backdating window)
-                accepted_at = self._check_timestamps(
-                    envelope.data.decision_time, envelope.data.submission_class
-                )
 
                 # Step 10: Sign Inclusion Receipt (+60s) & atomically commit DM-06/DM-07/DM-08
                 receipt = self._make_receipt(envelope.id, canonical_hash, accepted_at)
@@ -811,18 +812,61 @@ class IngestionService:
                     message="Referenced target event does not exist in log.",
                 )
 
-            # Enforce bound ephemeral holder pubkey if resolver is wired (TEST-40 / ADR-02)
+            # Enforce committed holder_pubkey_sha256 (ADR-02 Option B) and optional
+            # external resolver binding. Fail closed — ZERO TOFU fallback allowed!
+            target_obj = json.loads(target_leaf.envelope_bytes.decode("utf-8"))
+            target_data = target_obj.get("data", {})
+            committed_holder_hash = (
+                target_data.get("holder_pubkey_sha256")
+                if isinstance(target_data, dict)
+                else None
+            )
+            try:
+                submitted_pub_obj = decode_ed25519_public_key(envelope.data.holder_pubkey_b64)
+            except (SignatureVerificationError, CryptoError) as exc:
+                raise UnauthorizedError(
+                    code="DISPUTE_SIGNATURE_INVALID",
+                    message="Dispute holder public key is invalid.",
+                ) from exc
+            submitted_holder_hash = (
+                "sha256:" + hashlib.sha256(public_key_raw_bytes(submitted_pub_obj)).hexdigest()
+            )
+
             expected_holder_b64: str | None = None
+            has_committed_binding = isinstance(committed_holder_hash, str) and bool(
+                committed_holder_hash
+            )
+            if (
+                isinstance(committed_holder_hash, str)
+                and committed_holder_hash
+                and not hmac.compare_digest(submitted_holder_hash, committed_holder_hash)
+            ):
+                raise UnauthorizedError(
+                    code="HOLDER_KEY_MISMATCH",
+                    message=(
+                        "Dispute holder public key does not match committed record key hash."
+                    ),
+                )
+
             if self._holder_key_resolver is not None:
                 expected_holder_b64 = self._holder_key_resolver(envelope.data.target_event_id)
-                if (
-                    expected_holder_b64 is None
-                    or expected_holder_b64 != envelope.data.holder_pubkey_b64
+                if expected_holder_b64 is not None and not hmac.compare_digest(
+                    expected_holder_b64, envelope.data.holder_pubkey_b64
                 ):
                     raise UnauthorizedError(
                         code="HOLDER_KEY_MISMATCH",
                         message="Dispute holder public key does not match bound record key.",
                     )
+                if not has_committed_binding and expected_holder_b64 is None:
+                    raise ForbiddenError(
+                        code="HOLDER_KEY_UNVERIFIED",
+                        message="Target record has no bound holder key commitment.",
+                    )
+            elif not has_committed_binding:
+                raise ForbiddenError(
+                    code="HOLDER_KEY_UNVERIFIED",
+                    message="Target record has no bound holder key commitment.",
+                )
 
             verify_key_b64 = expected_holder_b64 or envelope.data.holder_pubkey_b64
             try:
@@ -904,6 +948,27 @@ class IngestionService:
 
             if not isinstance(envelope.data, RecordDisputeResolvedData):
                 raise SchemaValidationError("Expected gov.record.dispute.resolved payload.")
+            if envelope.data.issuer_id != org.org_id:
+                raise ForbiddenError(
+                    code="ISSUER_ID_MISMATCH",
+                    message="Event issuer_id must match authenticated organization.",
+                )
+            allowed_types = set(json.loads(org.allowed_event_types_json))
+            if envelope.type not in allowed_types:
+                raise ForbiddenError(
+                    code="EVENT_TYPE_NOT_ALLOWED",
+                    message="Organization is not permitted to resolve disputes.",
+                )
+            subject_domain_leaves = [
+                lf
+                for lf in ctx.log_repo.list_by_subject(envelope.subject)
+                if not lf.event_type.startswith("gov.record.dispute.")
+            ]
+            if not subject_domain_leaves or subject_domain_leaves[0].source != org.source_uri:
+                raise ForbiddenError(
+                    code="ORG_SCOPE_MISMATCH",
+                    message="Organization does not own the target record lineage.",
+                )
             if envelope.data.dispute_id != dispute_id:
                 raise ValidationError(
                     code="DISPUTE_ID_MISMATCH",

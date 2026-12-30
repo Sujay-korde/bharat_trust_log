@@ -8,6 +8,7 @@ Enforces ADR-07 (uniqueness tags), ADR-09 (reinstatement policy), and ADR-02
 
 from __future__ import annotations
 
+import json
 from collections.abc import Sequence
 from datetime import UTC, datetime, timedelta
 from typing import Final
@@ -83,6 +84,8 @@ def is_rti_overdue_30d(
 ) -> bool:
     """Return True iff >30 days elapsed since RTI receipt without an issued response.
 
+    Uses ``accepted_at`` for ``NORMAL`` submissions (prevents issuer clock gaming);
+    allows ``decision_time`` for ``BACKFILL`` / ``LATE_SUBMISSION`` demo flows.
     Factual elapsed-date computation only; never asserts or labels legal breach.
     """
     now_dt = parse_utc_timestamp(now_utc) if isinstance(now_utc, str) else now_utc.astimezone(UTC)
@@ -90,13 +93,35 @@ def is_rti_overdue_30d(
     for leaf in record_history:
         if leaf.event_type == "gov.rti.response.issued":
             return False
-        if leaf.event_type == "gov.rti.application.received" and leaf.decision_time is not None:
-            candidate = parse_utc_timestamp(leaf.decision_time)
+        if leaf.event_type == "gov.rti.application.received":
+            ref_ts = (
+                leaf.accepted_at
+                if leaf.submission_class == "NORMAL"
+                else (leaf.decision_time or leaf.accepted_at)
+            )
+            candidate = parse_utc_timestamp(ref_ts)
             if received_dt is None or candidate < received_dt:
                 received_dt = candidate
     if received_dt is None:
         return False
     return (now_dt - received_dt) > RTI_OVERDUE_THRESHOLD
+
+
+def _lookup_issued_uniqueness_tag(
+    subject: str,
+    log_repo: LogRepo,
+) -> str | None:
+    """Return the original uniqueness_tag committed in ``gov.record.issued`` for ``subject``."""
+    for leaf in log_repo.list_by_subject(subject):
+        if leaf.event_type == "gov.record.issued":
+            try:
+                obj = json.loads(leaf.envelope_bytes.decode("utf-8"))
+                tag = obj.get("data", {}).get("uniqueness_tag")
+                if isinstance(tag, str) and tag:
+                    return tag
+            except (UnicodeDecodeError, ValueError):
+                return None
+    return None
 
 
 def _ensure_tag_available(
@@ -126,6 +151,7 @@ def _compute_certificate_transition(
     *,
     org: OrganizationRecord | None,
     lineage_repo: LineageRepo,
+    log_repo: LogRepo,
 ) -> LineageHeadRecord:
     data = envelope.data
     subject = envelope.subject
@@ -190,13 +216,16 @@ def _compute_certificate_transition(
                 code="REINSTATEMENT_NOT_ALLOWED",
                 message="Organization policy does not allow record reinstatement.",
             )
+        restored_tag = _lookup_issued_uniqueness_tag(subject, log_repo)
+        if restored_tag is not None:
+            _ensure_tag_available(restored_tag, subject, lineage_repo)
         return LineageHeadRecord(
             record_ref=subject,
             domain="certificate",
             latest_event_id=envelope.id,
             current_state="Reinstated",
             version=cur.version,
-            active_uniqueness_tag=None,
+            active_uniqueness_tag=restored_tag,
             dispute_state=cur.dispute_state,
             open_dispute_id=cur.open_dispute_id,
             objection_flag=cur.objection_flag,
@@ -531,6 +560,8 @@ def _compute_dispute_transition(
                     code="LINKED_EVENT_NOT_FOUND",
                     message="Linked corrective event does not exist in log.",
                 )
+            if corrective.subject != envelope.subject:
+                raise InvalidTransitionError()
         return LineageHeadRecord(
             record_ref=head.record_ref,
             domain=head.domain,
@@ -563,7 +594,7 @@ def validate_and_compute_transition(
         return _compute_dispute_transition(envelope, head, log_repo=log_repo)
     if event_type.startswith("gov.record."):
         return _compute_certificate_transition(
-            envelope, head, org=org, lineage_repo=lineage_repo
+            envelope, head, org=org, lineage_repo=lineage_repo, log_repo=log_repo
         )
     if event_type.startswith("gov.land."):
         return _compute_land_transition(

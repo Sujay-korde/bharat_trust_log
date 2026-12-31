@@ -1,323 +1,54 @@
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useI18n } from "../i18n/I18nContext";
+import {
+  fetchAuditLedger,
+  type LedgerAlert,
+  type LedgerDepartment,
+  type LedgerRow,
+  type LedgerSnapshot,
+} from "../lib/publicLedger";
 import { InsiderAttackLab } from "./InsiderAttackLab";
 import { MeasuredScaleCard } from "./MeasuredScaleCard";
+import { RecordInspectorDrawer } from "./RecordInspectorDrawer";
 
-interface MonitorAlert {
-  alert_id?: string;
-  alert_code: string;
-  severity?: string;
-  org_id?: string | null;
-  record_ref?: string | null;
-  event_id?: string | null;
-  leaf_index?: number | null;
-  checkpoint_size?: number | null;
-  mismatch_summary?: string;
-  summary?: string;
-  evidence?: Record<string, unknown>;
-  created_at_utc?: string;
-  detected_at_utc?: string;
-}
-
-interface MonitorFeedState {
-  reachable: boolean;
-  status: string;
-  alertCount: number;
-  alerts: MonitorAlert[];
-  error: string | null;
-  disclaimer?: string | null;
-}
+type LedgerFilter = "all" | "attention" | LedgerDepartment;
 
 interface MonitorsViewProps {
   focusLab?: boolean;
   onInspectProof?: (eventId: string | null, recordRef: string | null) => void;
 }
 
-function severityStyle(severity?: string, code = ""): string {
-  const s = (severity ?? "").toUpperCase();
-  const c = code.toLowerCase();
-  if (
-    s === "CRITICAL" ||
-    (!s &&
-      (c.includes("tampered") ||
-        c.includes("deleted") ||
-        c.includes("split_view") ||
-        c.includes("receipt_timeout")))
-  ) {
-    return "bg-[#B91C1C] text-white";
-  }
-  if (s === "HIGH") return "bg-[#9A3412] text-white";
-  if (s === "INFO") return "bg-[#334E68] text-white";
-  return "bg-[#B45309] text-white";
+function checkPillClass(tone: LedgerRow["checkTone"]): string {
+  if (tone === "alert") return "bg-[#FEE2E2] text-[#991B1B] border-[#B91C1C]/30";
+  if (tone === "warn") return "bg-[#FEF3C7] text-[#92400E] border-[#B45309]/30";
+  return "bg-[#E6F4F0] text-[#0B5D48] border-[#0E7A5F]/25";
 }
 
-function alertCardTone(severity?: string, code = ""): string {
-  const s = (severity ?? "").toUpperCase();
-  const c = code.toLowerCase();
-  if (
-    s === "CRITICAL" ||
-    (!s &&
-      (c.includes("tampered") ||
-        c.includes("deleted") ||
-        c.includes("split_view") ||
-        c.includes("receipt_timeout")))
-  ) {
-    return "border-[#B91C1C]/35 bg-[#FEE2E2]/50 text-[#7F1D1D]";
-  }
-  return "border-[#B45309]/35 bg-[#FEF3C7]/55 text-[#78350F]";
+function checkIcon(tone: LedgerRow["checkTone"]): string {
+  if (tone === "alert") return "✕";
+  if (tone === "warn") return "▲";
+  return "✓";
 }
 
-async function fetchMonitor(basePath: string): Promise<MonitorFeedState> {
-  try {
-    const [statusRes, alertsRes] = await Promise.all([
-      fetch(`${basePath}/monitor/v1/status`),
-      fetch(`${basePath}/monitor/v1/alerts`),
-    ]);
-    if (!statusRes.ok || !alertsRes.ok) {
-      return {
-        reachable: false,
-        status: "UNAVAILABLE",
-        alertCount: 0,
-        alerts: [],
-        error: `HTTP ${statusRes.status}/${alertsRes.status}`,
-      };
-    }
-    const statusJson = (await statusRes.json()) as {
-      state?: string;
-      status?: string;
-      disclaimer?: string;
-    };
-    const alertsJson = (await alertsRes.json()) as {
-      count?: number;
-      alerts?: MonitorAlert[];
-    };
-    const alerts = Array.isArray(alertsJson.alerts) ? alertsJson.alerts : [];
-    return {
-      reachable: true,
-      status: statusJson.state ?? statusJson.status ?? (alerts.length > 0 ? "ALERTS" : "OK"),
-      alertCount: alertsJson.count ?? alerts.length,
-      alerts,
-      error: null,
-      disclaimer: statusJson.disclaimer ?? null,
-    };
-  } catch {
-    return {
-      reachable: false,
-      status: "UNAVAILABLE",
-      alertCount: 0,
-      alerts: [],
-      error: "Monitor unreachable.",
-    };
-  }
-}
-
-const AlertRow: React.FC<{
-  alert: MonitorAlert;
-  humanLabel: string;
-  onInspectProof?: ((eventId: string | null, recordRef: string | null) => void) | undefined;
-}> = ({ alert, humanLabel, onInspectProof }) => {
-  const [detailsOpen, setDetailsOpen] = useState(false);
-  const message = alert.mismatch_summary ?? alert.summary ?? "";
-  const timestamp = alert.created_at_utc ?? alert.detected_at_utc;
-  const elapsedDays =
-    typeof alert.evidence?.elapsed_days === "number" ? alert.evidence.elapsed_days : null;
-  const resolvedSeverity = alert.severity ?? "MEDIUM";
-
-  return (
-    <li
-      className={`btl-reveal rounded-xl border px-4 py-3 text-xs ${alertCardTone(resolvedSeverity, alert.alert_code)}`}
-    >
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-2">
-          <span
-            className={`inline-flex rounded px-2 py-0.5 text-[10px] font-bold tracking-wider ${severityStyle(resolvedSeverity, alert.alert_code)}`}
-          >
-            {resolvedSeverity.toUpperCase()}
-          </span>
-          <span className="inline-flex rounded-full border border-current/20 bg-white/80 px-2.5 py-0.5 text-[11px] font-bold text-[#0F2942]">
-            {humanLabel}
-          </span>
-        </div>
-        {timestamp && <span className="font-mono text-[11px] text-[#4A6178]">{timestamp}</span>}
-      </div>
-
-      {message && <p className="mt-2 leading-relaxed text-[#0F2942]">{message}</p>}
-
-      {elapsedDays !== null && (
-        <p className="mt-1.5 inline-flex items-center rounded-md bg-white/75 px-2 py-0.5 text-[11px] font-semibold text-[#92400E]">
-          {elapsedDays} days elapsed — 30-day statutory reference
-        </p>
-      )}
-
-      <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-current/15 pt-2">
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-[11px] text-[#334E68]">
-          {alert.leaf_index !== null && alert.leaf_index !== undefined && (
-            <span>leaf #{alert.leaf_index}</span>
-          )}
-          {alert.event_id && <span>{alert.event_id}</span>}
-          {!alert.event_id && alert.record_ref && <span>{alert.record_ref}</span>}
-        </div>
-        <div className="flex items-center gap-2">
-          {(alert.event_id || alert.record_ref) && onInspectProof && (
-            <button
-              type="button"
-              onClick={() => onInspectProof(alert.event_id ?? null, alert.record_ref ?? null)}
-              className="focus-ring rounded-md border border-[#0F2942]/30 bg-white px-2.5 py-1 text-[11px] font-semibold text-[#0F2942] hover:bg-[#0F2942] hover:text-white"
-            >
-              Inspect Proof →
-            </button>
-          )}
-          <button
-            type="button"
-            aria-expanded={detailsOpen}
-            onClick={() => setDetailsOpen((prev) => !prev)}
-            className="focus-ring rounded-md px-2 py-1 text-[11px] font-semibold text-[#334E68] hover:bg-white/70 hover:text-[#0F2942]"
-          >
-            {detailsOpen ? "Hide Technical Details ▲" : "Technical Details ▼"}
-          </button>
-        </div>
-      </div>
-
-      {detailsOpen && (
-        <div className="btl-menu-drop mt-2 space-y-1.5 rounded-lg border border-[#D6E0EB] bg-white p-2.5 text-[11px] text-[#0F2942]">
-          <div className="flex flex-wrap gap-x-4 gap-y-1 font-mono">
-            <span>
-              <strong>code:</strong> {alert.alert_code}
-            </span>
-            {alert.org_id && (
-              <span>
-                <strong>org:</strong> {alert.org_id}
-              </span>
-            )}
-            {alert.record_ref && (
-              <span>
-                <strong>ref:</strong> {alert.record_ref}
-              </span>
-            )}
-          </div>
-          {alert.evidence && (
-            <pre className="max-h-36 overflow-auto rounded bg-[#F7F9FC] p-2 font-mono text-[10px]">
-              {JSON.stringify(alert.evidence, null, 2)}
-            </pre>
-          )}
-        </div>
-      )}
-    </li>
-  );
-};
-
-const MonitorPanel: React.FC<{
-  title: string;
-  subtitle: string;
-  technicalInfo: string;
-  accentClass: string;
-  state: MonitorFeedState | null;
-  onInspectProof?: ((eventId: string | null, recordRef: string | null) => void) | undefined;
-}> = ({ title, subtitle, technicalInfo, accentClass, state, onInspectProof }) => {
+export const MonitorsView: React.FC<MonitorsViewProps> = ({
+  focusLab = false,
+  onInspectProof,
+}) => {
   const { t } = useI18n();
-  const [techOpen, setTechOpen] = useState(false);
-
-  const statusTone = !state
-    ? "bg-[#EEF3F9] text-[#4A6178]"
-    : !state.reachable || state.status === "UNAVAILABLE" || state.status === "DEGRADED"
-      ? "bg-[#FEE2E2] text-[#991B1B]"
-      : state.alertCount > 0 || state.status === "ALERTS"
-        ? "bg-[#FEF3C7] text-[#92400E]"
-        : "bg-[#E6F4F0] text-[#0B5D48]";
-
-  const statusLabel = !state
-    ? t.monitorNotLoaded
-    : !state.reachable
-      ? t.monitorUnavailableBadge
-      : state.alertCount > 0 || state.status === "ALERTS"
-        ? t.monitorAlertsBadge(state.alertCount)
-        : t.monitorHealthyBadge;
-
-  const humanAlertLabel = (code: string) => t.alertLabels[code] ?? code.replaceAll("_", " ");
-
-  return (
-    <section className={`btl-card flex flex-col border-t-4 ${accentClass} p-6`}>
-      <div className="flex flex-wrap items-start justify-between gap-2 border-b border-[#D6E0EB] pb-4">
-        <div>
-          <h2 className="text-base font-bold text-[#0F2942]">{title}</h2>
-          <p className="mt-1 text-xs leading-relaxed text-[#4A6178]">{subtitle}</p>
-        </div>
-        <span className={`inline-flex shrink-0 rounded-full px-3 py-1 text-xs font-bold ${statusTone}`}>
-          {statusLabel}
-        </span>
-      </div>
-
-      <div className="flex-1 pt-4">
-        {!state && <p className="text-xs text-[#4A6178]">{t.monitorNotLoadedHint}</p>}
-
-        {state && !state.reachable && (
-          <div
-            role="alert"
-            className="rounded-xl border-2 border-[#B91C1C]/35 bg-[#FEE2E2] px-4 py-3 text-xs font-medium text-[#991B1B]"
-          >
-            <strong>{t.monitorUnavailableBadge}:</strong> {state.error}
-          </div>
-        )}
-
-        {state && state.reachable && state.alerts.length === 0 && (
-          <p className="rounded-xl border border-[#0E7A5F]/25 bg-[#E6F4F0]/60 px-4 py-3 text-xs leading-relaxed text-[#0B5D48]">
-            {t.monitorHealthyNote}
-          </p>
-        )}
-
-        {state && state.reachable && state.alerts.length > 0 && (
-          <ul className="space-y-3">
-            {state.alerts.map((a, idx) => (
-              <AlertRow
-                key={a.alert_id ?? `${a.alert_code}-${idx}`}
-                alert={a}
-                humanLabel={humanAlertLabel(a.alert_code)}
-                onInspectProof={onInspectProof}
-              />
-            ))}
-          </ul>
-        )}
-      </div>
-
-      {/* Expandable Technical Info (no internal port numbers) */}
-      <div className="mt-4 border-t border-[#D6E0EB] pt-3">
-        <button
-          type="button"
-          aria-expanded={techOpen}
-          onClick={() => setTechOpen((prev) => !prev)}
-          className="focus-ring flex w-full items-center justify-between text-left text-[11px] font-medium text-[#4A6178] hover:text-[#0F2942]"
-        >
-          <span>{t.technicalInfo}</span>
-          <span className="font-mono">{techOpen ? t.hideLabel : t.showLabel}</span>
-        </button>
-        {techOpen && (
-          <p className="btl-menu-drop mt-2 rounded-lg bg-[#F7F9FC] px-3 py-2 font-mono text-[11px] text-[#334E68]">
-            {technicalInfo}
-          </p>
-        )}
-      </div>
-    </section>
-  );
-};
-
-export const MonitorsView: React.FC<MonitorsViewProps> = ({ focusLab = false, onInspectProof }) => {
-  const { t } = useI18n();
-  const [rmState, setRmState] = useState<MonitorFeedState | null>(null);
-  const [lmState, setLmState] = useState<MonitorFeedState | null>(null);
+  const [snapshot, setSnapshot] = useState<LedgerSnapshot | null>(null);
   const [loading, setLoading] = useState(false);
-  const labRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (focusLab && labRef.current && typeof labRef.current.scrollIntoView === "function") {
-      labRef.current.scrollIntoView({ behavior: "smooth", block: "start" });
-    }
-  }, [focusLab]);
+  const [filter, setFilter] = useState<LedgerFilter>("all");
+  const [query, setQuery] = useState("");
+  const [selectedRef, setSelectedRef] = useState<string | null>(null);
+  const [advancedOpen, setAdvancedOpen] = useState<boolean>(focusLab);
+  const [scaleOpen, setScaleOpen] = useState(false);
+  const [detailsOpenId, setDetailsOpenId] = useState<string | null>(null);
+  const advancedRef = useRef<HTMLDivElement>(null);
 
   const refresh = useCallback(async () => {
     setLoading(true);
-    const [rm, lm] = await Promise.all([fetchMonitor("/api/rm"), fetchMonitor("/api/lm")]);
-    setRmState(rm);
-    setLmState(lm);
+    const next = await fetchAuditLedger();
+    setSnapshot(next);
     setLoading(false);
   }, []);
 
@@ -325,132 +56,481 @@ export const MonitorsView: React.FC<MonitorsViewProps> = ({ focusLab = false, on
     void refresh();
   }, [refresh]);
 
-  const onlineCount = [rmState, lmState].filter((s) => s?.reachable).length;
-  const anyUnreachable =
-    (rmState !== null && !rmState.reachable) || (lmState !== null && !lmState.reachable);
-  const totalAlerts =
-    (rmState?.reachable ? rmState.alertCount : 0) +
-    (lmState?.reachable ? lmState.alertCount : 0);
+  useEffect(() => {
+    if (focusLab) {
+      setAdvancedOpen(true);
+      advancedRef.current?.scrollIntoView?.({ behavior: "smooth", block: "start" });
+    }
+  }, [focusLab]);
 
-  const overallTone = !rmState && !lmState
-    ? "border-[#D6E0EB] bg-white text-[#0F2942]"
-    : anyUnreachable
-      ? "border-[#B91C1C]/40 bg-[#FEE2E2] text-[#991B1B]"
-      : totalAlerts > 0
-        ? "border-[#B45309]/40 bg-[#FEF3C7] text-[#92400E]"
-        : "border-[#0E7A5F]/40 bg-[#E6F4F0] text-[#0B5D48]";
+  const anyUnavailable =
+    snapshot !== null && (!snapshot.rmReachable || !snapshot.lmReachable);
 
-  const overallLabel = !rmState && !lmState
-    ? t.monitorNotLoaded
-    : anyUnreachable
-      ? t.monitorUnavailableBadge
-      : totalAlerts > 0
-        ? t.auditStatusAttention
-        : t.auditStatusHealthy;
+  const filteredRows = useMemo(() => {
+    if (!snapshot) return [];
+    const q = query.trim().toLowerCase();
+    return snapshot.rows.filter((row) => {
+      if (filter === "attention" && !row.needsAttention) return false;
+      if (
+        (filter === "revenue" || filter === "rti" || filter === "land") &&
+        row.department !== filter
+      ) {
+        return false;
+      }
+      if (!q) return true;
+      return (
+        row.shortTitle.toLowerCase().includes(q) ||
+        row.recordRef.toLowerCase().includes(q) ||
+        row.departmentLabel.toLowerCase().includes(q) ||
+        row.statusLabel.toLowerCase().includes(q) ||
+        row.checkLabel.toLowerCase().includes(q)
+      );
+    });
+  }, [snapshot, filter, query]);
+
+  const selectedRow = useMemo(
+    () => snapshot?.rows.find((r) => r.recordRef === selectedRef) ?? null,
+    [snapshot, selectedRef]
+  );
+
+  // Unmatched alerts (e.g., global log-level alerts like split_view_detected)
+  const unmatchedAlerts: LedgerAlert[] = useMemo(() => {
+    if (!snapshot) return [];
+    const matchedKeys = new Set<string>();
+    for (const r of snapshot.rows) {
+      for (const a of r.alerts) {
+        matchedKeys.add(`${a.alert_code}:${a.record_ref ?? ""}:${a.event_id ?? ""}`);
+      }
+    }
+    return [...snapshot.rmAlerts, ...snapshot.lmAlerts].filter(
+      (a) => !matchedKeys.has(`${a.alert_code}:${a.record_ref ?? ""}:${a.event_id ?? ""}`)
+    );
+  }, [snapshot]);
+
+  const witnessCards = [1, 2, 3].map((num) => {
+    const agreed = snapshot !== null && snapshot.witnessesAgreed >= num;
+    return {
+      num,
+      label: `Witness ${num}`,
+      status: !snapshot
+        ? "Checking…"
+        : agreed
+          ? snapshot.latestTreeSize > 0
+            ? `Agrees on log #${snapshot.latestTreeSize}`
+            : "Agrees"
+          : "Not reached",
+      agreed,
+    };
+  });
+
+  const deptCounts = {
+    all: snapshot?.totalRecords ?? 0,
+    attention: snapshot?.attentionCount ?? 0,
+    revenue: snapshot?.rows.filter((r) => r.department === "revenue").length ?? 0,
+    rti: snapshot?.rows.filter((r) => r.department === "rti").length ?? 0,
+    land: snapshot?.rows.filter((r) => r.department === "land").length ?? 0,
+  };
 
   return (
     <div className="w-full">
-      {/* Compact Civic Navy Header Banner */}
+      {/* Compact Civic Navy Header */}
       <section className="btl-hero-surface border-b-2 border-[#0A1D30]">
         <div aria-hidden="true" className="btl-hero-grid pointer-events-none absolute inset-0" />
-        <div className="relative mx-auto flex max-w-6xl flex-wrap items-end justify-between gap-4 px-4 py-10 md:py-12">
+        <div className="relative mx-auto flex max-w-6xl flex-wrap items-end justify-between gap-4 px-4 py-9 md:py-11">
           <div>
-            <h1 className="text-[28px] font-bold tracking-[-0.025em] text-white md:text-[36px]">
+            <h1 className="text-[28px] font-bold tracking-[-0.025em] text-white md:text-[34px]">
               {t.auditTitle}
             </h1>
-            <p className="mt-2 max-w-2xl text-sm leading-relaxed text-slate-200 md:text-base">
-              {t.auditSubtitle}{" "}
-              <strong className="text-amber-200">{t.auditSubtitleUnavailable}</strong>.
+            <p className="mt-1.5 max-w-2xl text-sm leading-relaxed text-slate-200 md:text-base">
+              Every record committed to the public log — click any row to compare the live
+              department database side-by-side against the locked copy.
             </p>
           </div>
-
           <button
             type="button"
             onClick={() => void refresh()}
             disabled={loading}
             className="focus-ring btl-btn-tactile inline-flex h-10 items-center gap-2 rounded-lg bg-white px-4 text-xs font-bold text-[#0F2942] shadow-sm hover:bg-[#EEF3F9] disabled:opacity-60"
           >
-            {loading ? t.auditRefreshingBtn : t.auditRefreshBtn}
+            {loading ? t.auditRefreshingBtn : "Refresh Log"}
           </button>
         </div>
       </section>
 
-      <div className="mx-auto max-w-6xl space-y-6 px-4 py-8 md:py-10">
-        {/* 3-Tile Bento Oversight Health Summary — Unified Sans-Serif Typography + tabular-nums */}
-        <div className="grid gap-4 md:grid-cols-3">
-          <div className={`btl-bento p-5 ${overallTone}`}>
-            <div className="text-xs font-semibold uppercase tracking-wider opacity-80">
-              {t.auditSummaryStatus}
+      <div className="mx-auto max-w-6xl space-y-5 px-4 py-7 md:py-9">
+        {/* Band 1: Plain-English Summary Strip (fail-closed if monitors unreachable) */}
+        <section
+          data-testid="ledger-summary-strip"
+          aria-label="Audit Ledger summary"
+          className="grid gap-3 md:grid-cols-3"
+        >
+          <div className="btl-bento bg-white p-4">
+            <div className="text-[11px] font-semibold uppercase tracking-wider text-[#4A6178]">
+              Records in Log
             </div>
-            <div className="mt-2 text-xl font-bold leading-snug tracking-tight">
-              {overallLabel}
-            </div>
-          </div>
-
-          <div className="btl-bento bg-white p-5">
-            <div className="text-xs font-semibold uppercase tracking-wider text-[#4A6178]">
-              {t.auditSummaryAlerts}
-            </div>
-            <div className="mt-2 text-2xl font-bold tracking-tight text-[#0F2942] tabular-nums">
-              {!rmState && !lmState ? "—" : anyUnreachable ? `${totalAlerts}+` : totalAlerts}
+            <div className="mt-1 text-xl font-bold text-[#0F2942] tabular-nums">
+              {!snapshot ? "—" : `${snapshot.totalRecords} records checked`}
             </div>
           </div>
 
-          <div className="btl-bento bg-white p-5">
-            <div className="text-xs font-semibold uppercase tracking-wider text-[#4A6178]">
-              {t.auditSummaryOnline}
+          <div
+            className={`btl-bento p-4 ${
+              anyUnavailable
+                ? "border-[#B91C1C]/40 bg-[#FEE2E2] text-[#991B1B]"
+                : snapshot && snapshot.attentionCount > 0
+                  ? "border-[#B45309]/40 bg-[#FEF3C7] text-[#92400E]"
+                  : "border-[#0E7A5F]/35 bg-[#E6F4F0] text-[#0B5D48]"
+            }`}
+          >
+            <div className="text-[11px] font-semibold uppercase tracking-wider opacity-80">
+              Integrity Status
             </div>
-            <div className="mt-2 text-2xl font-bold tracking-tight text-[#0F2942] tabular-nums">
-              {!rmState && !lmState ? "—" : t.auditOnlineCountFmt(onlineCount)}
+            <div className="mt-1 text-xl font-bold tabular-nums">
+              {!snapshot
+                ? "—"
+                : anyUnavailable
+                  ? t.monitorUnavailableBadge
+                  : snapshot.attentionCount > 0
+                    ? `${snapshot.attentionCount} needs attention`
+                    : "All records match"}
             </div>
           </div>
-        </div>
 
-        {/* Two Monitor Panels */}
-        <div className="grid gap-5 lg:grid-cols-2">
-          <MonitorPanel
-            title={t.rmTitle}
-            subtitle={t.rmSub}
-            technicalInfo="COMP-09 · Same-origin read-only proxy /api/rm (isolated oversight zone)"
-            accentClass="border-t-[#B45309]"
-            state={rmState}
-            onInspectProof={onInspectProof}
-          />
-          <MonitorPanel
-            title={t.lmTitle}
-            subtitle={t.lmSub}
-            technicalInfo="COMP-10 · Same-origin read-only proxy /api/lm (isolated oversight zone)"
-            accentClass="border-t-[#0F2942]"
-            state={lmState}
-            onInspectProof={onInspectProof}
-          />
-        </div>
+          <div className="btl-bento bg-white p-4">
+            <div className="text-[11px] font-semibold uppercase tracking-wider text-[#4A6178]">
+              Witness Agreement
+            </div>
+            <div className="mt-1 text-xl font-bold text-[#0F2942] tabular-nums">
+              {!snapshot
+                ? "—"
+                : `${snapshot.witnessesAgreed} of 3 witnesses agree`}
+            </div>
+          </div>
+        </section>
 
-        {/* Sandboxed Insider Attack Lab */}
-        <div ref={labRef}>
-          <InsiderAttackLab />
-        </div>
+        {/* Fail-closed alert if either monitor is unreachable */}
+        {anyUnavailable && (
+          <div
+            role="alert"
+            className="rounded-xl border-2 border-[#B91C1C]/35 bg-[#FEE2E2] px-4 py-3 text-xs font-medium text-[#991B1B]"
+          >
+            <strong>{t.monitorUnavailableBadge}:</strong>{" "}
+            {[snapshot?.rmError, snapshot?.lmError].filter(Boolean).join(" · ")}. We never show
+            &ldquo;0 issues&rdquo; when an independent monitor cannot be reached.
+          </div>
+        )}
 
-        {/* Measured Scale & National Pilot Readiness (exact e5 benchmarks) */}
-        <MeasuredScaleCard />
-
-        {/* Plain-language legend */}
-        <section className="btl-card p-5">
-          <h2 className="mb-3 text-xs font-bold uppercase tracking-wider text-[#4A6178]">
-            {t.whatMonitorsWatchFor}
-          </h2>
-          <div className="flex flex-wrap gap-2 text-xs">
-            {Object.entries(t.alertLabels).map(([code, label]) => (
+        {/* Band 2: Clean 3-Witness Agreement Strip */}
+        <section
+          data-testid="witness-agreement-strip"
+          aria-label="Independent witness agreement"
+          className="grid gap-3 sm:grid-cols-3"
+        >
+          {witnessCards.map((w) => (
+            <div
+              key={w.num}
+              className={`flex items-center gap-3 rounded-xl border px-4 py-3 text-xs ${
+                w.agreed
+                  ? "border-[#0E7A5F]/25 bg-white text-[#0F2942]"
+                  : "border-[#D6E0EB] bg-[#F7F9FC] text-[#4A6178]"
+              }`}
+            >
               <span
-                key={code}
-                title={code}
-                className="rounded-full border border-[#D6E0EB] bg-[#F7F9FC] px-3 py-1 font-medium text-[#334E68]"
+                aria-hidden="true"
+                className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full font-bold ${
+                  w.agreed
+                    ? "bg-[#E6F4F0] text-[#0E7A5F]"
+                    : "bg-[#E2E8F0] text-[#4A6178]"
+                }`}
               >
-                {label}
+                {w.agreed ? "✓" : "○"}
               </span>
+              <div className="min-w-0">
+                <div className="font-bold">{w.label}</div>
+                <div className="truncate text-[11px] text-[#4A6178]">{w.status}</div>
+              </div>
+            </div>
+          ))}
+        </section>
+
+        {/* Side-by-Side Inspector Panel (opens in place when a row is clicked) */}
+        {selectedRow && (
+          <RecordInspectorDrawer
+            row={selectedRow}
+            witnessesAgreed={snapshot?.witnessesAgreed ?? 0}
+            onClose={() => setSelectedRef(null)}
+            onInspectProof={onInspectProof}
+          />
+        )}
+
+        {/* Band 3 & 4: Filter Bar + Clean 6-Column Public Ledger Table */}
+        <section className="btl-card overflow-hidden">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#D6E0EB] bg-[#F7F9FC] px-4 py-3.5 sm:px-5">
+            <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filter ledger records">
+              {(
+                [
+                  { id: "all", label: `All (${deptCounts.all})` },
+                  { id: "attention", label: `Needs Attention (${deptCounts.attention})` },
+                  { id: "revenue", label: `Revenue (${deptCounts.revenue})` },
+                  { id: "rti", label: `RTI (${deptCounts.rti})` },
+                  { id: "land", label: `Land (${deptCounts.land})` },
+                ] as { id: LedgerFilter; label: string }[]
+              ).map((item) => {
+                const active = filter === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => setFilter(item.id)}
+                    className={`focus-ring rounded-full border px-3 py-1 text-xs font-semibold transition-colors ${
+                      active
+                        ? "border-[#0F2942] bg-[#0F2942] text-white"
+                        : "border-[#CBD5E1] bg-white text-[#334E68] hover:border-[#0F2942]"
+                    }`}
+                  >
+                    {item.label}
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="w-full sm:w-64">
+              <label htmlFor="ledger-search-input" className="sr-only">
+                Search records
+              </label>
+              <input
+                id="ledger-search-input"
+                name="ledger_search"
+                type="search"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Search record or reference…"
+                className="focus-ring w-full rounded-lg border border-[#B6C6D8] bg-white px-3 py-1.5 text-xs text-[#0F2942]"
+              />
+            </div>
+          </div>
+
+          {/* Desktop 6-Column Table */}
+          <div className="hidden overflow-x-auto md:block">
+            <table className="w-full border-collapse text-left text-xs">
+              <thead>
+                <tr className="border-b border-[#D6E0EB] bg-white text-[11px] font-bold uppercase tracking-wider text-[#4A6178]">
+                  <th className="px-5 py-3">Record</th>
+                  <th className="px-4 py-3">Department</th>
+                  <th className="px-4 py-3">Status</th>
+                  <th className="px-4 py-3">Last Logged</th>
+                  <th className="px-4 py-3">Check Result</th>
+                  <th className="px-5 py-3 text-right">Action</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#E2E8F0]">
+                {loading && !snapshot && (
+                  <tr>
+                    <td colSpan={6} className="px-5 py-8 text-center text-[#4A6178]">
+                      Loading public log entries…
+                    </td>
+                  </tr>
+                )}
+                {!loading && filteredRows.length === 0 && (
+                  <tr>
+                    <td colSpan={6} className="px-5 py-8 text-center text-[#4A6178]">
+                      No matching records found in the log.
+                    </td>
+                  </tr>
+                )}
+                {filteredRows.map((row) => {
+                  const isSelected = selectedRef === row.recordRef;
+                  return (
+                    <tr
+                      key={row.recordRef}
+                      className={`transition-colors ${
+                        isSelected ? "bg-[#EEF3F9]" : "hover:bg-[#F7F9FC]"
+                      }`}
+                    >
+                      <td className="px-5 py-3.5">
+                        <div className="font-bold text-[#0F2942]">{row.shortTitle}</div>
+                        <div className="mt-0.5 font-mono text-[11px] text-[#4A6178]">
+                          {row.recordRef}
+                        </div>
+                      </td>
+                      <td className="px-4 py-3.5 font-medium text-[#334E68]">
+                        {row.departmentLabel}
+                      </td>
+                      <td className="px-4 py-3.5 text-[#0F2942]">{row.statusLabel}</td>
+                      <td className="px-4 py-3.5 text-[#4A6178] tabular-nums">
+                        {row.lastLoggedDate}
+                        {row.elapsedDays !== null && (
+                          <div className="text-[10px] font-semibold text-[#92400E]">
+                            {row.elapsedDays} days elapsed
+                          </div>
+                        )}
+                      </td>
+                      <td className="px-4 py-3.5">
+                        <span
+                          className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${checkPillClass(row.checkTone)}`}
+                        >
+                          <span aria-hidden="true">{checkIcon(row.checkTone)}</span>
+                          <span>{row.checkLabel}</span>
+                        </span>
+                      </td>
+                      <td className="px-5 py-3.5 text-right">
+                        <button
+                          type="button"
+                          onClick={() => setSelectedRef(row.recordRef)}
+                          className="focus-ring rounded-lg border border-[#B6C6D8] bg-white px-3 py-1.5 text-xs font-semibold text-[#0F2942] hover:border-[#0F2942] hover:bg-[#EEF3F9]"
+                        >
+                          Inspect
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+
+          {/* Mobile Stacked Card Layout (zero horizontal overflow at 390×844) */}
+          <div className="divide-y divide-[#E2E8F0] md:hidden">
+            {filteredRows.length === 0 && !loading && (
+              <p className="px-4 py-6 text-center text-xs text-[#4A6178]">
+                No matching records found in the log.
+              </p>
+            )}
+            {filteredRows.map((row) => (
+              <div key={row.recordRef} className="space-y-2 p-4">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="text-sm font-bold text-[#0F2942]">{row.shortTitle}</div>
+                    <div className="truncate font-mono text-[11px] text-[#4A6178]">
+                      {row.recordRef}
+                    </div>
+                  </div>
+                  <span
+                    className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-semibold ${checkPillClass(row.checkTone)}`}
+                  >
+                    <span aria-hidden="true">{checkIcon(row.checkTone)}</span>
+                    <span>{row.checkLabel}</span>
+                  </span>
+                </div>
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#334E68]">
+                  <span>
+                    {row.departmentLabel} · {row.statusLabel} · {row.lastLoggedDate}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedRef(row.recordRef)}
+                    className="focus-ring rounded-lg border border-[#B6C6D8] bg-white px-3 py-1 text-xs font-semibold text-[#0F2942]"
+                  >
+                    Inspect
+                  </button>
+                </div>
+              </div>
             ))}
           </div>
         </section>
+
+        {/* Global Log-Level Alerts (only shown when present, e.g., split-view fork) */}
+        {unmatchedAlerts.length > 0 && (
+          <section className="btl-card border-t-4 border-t-[#B91C1C] p-5">
+            <h2 className="text-sm font-bold text-[#991B1B]">
+              Additional Oversight Alerts ({unmatchedAlerts.length})
+            </h2>
+            <ul className="mt-3 space-y-2 text-xs">
+              {unmatchedAlerts.map((a, idx) => {
+                const key = `${a.alert_id ?? a.alert_code}-${a.record_ref ?? ""}-${idx}`;
+                const expanded = detailsOpenId === key;
+                return (
+                  <li
+                    key={key}
+                    className="rounded-xl border border-[#B91C1C]/30 bg-[#FEE2E2]/45 px-4 py-3 text-[#7F1D1D]"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="font-bold">
+                        {t.alertLabels[a.alert_code] ?? a.alert_code.replaceAll("_", " ")}
+                      </span>
+                      <button
+                        type="button"
+                        aria-expanded={expanded}
+                        onClick={() => setDetailsOpenId(expanded ? null : key)}
+                        className="focus-ring text-[11px] font-semibold underline"
+                      >
+                        {expanded ? "Hide Details" : "Technical Details"}
+                      </button>
+                    </div>
+                    <p className="mt-1">{a.mismatch_summary ?? a.summary}</p>
+                    {expanded && (
+                      <pre className="mt-2 overflow-auto rounded bg-white p-2 font-mono text-[10px] text-[#0F2942]">
+                        {JSON.stringify(a, null, 2)}
+                      </pre>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        )}
+
+        {/* Quiet Collapsed Advanced Security Checks Drawer (no drill button wall on load!) */}
+        <div ref={advancedRef} className="btl-card overflow-hidden">
+          <button
+            type="button"
+            aria-expanded={advancedOpen}
+            onClick={() => setAdvancedOpen((p) => !p)}
+            className="focus-ring flex w-full items-center justify-between px-5 py-3.5 text-left hover:bg-[#F7F9FC]"
+          >
+            <div>
+              <div className="text-sm font-bold text-[#0F2942]">
+                Advanced Security Checks
+              </div>
+              <div className="text-xs text-[#4A6178]">
+                Test forged 1-key signatures, duplicate land parcels, split-view log forks, and
+                cancelled signing keys.
+              </div>
+            </div>
+            <span className="shrink-0 font-mono text-xs text-[#4A6178]">
+              {advancedOpen ? t.hideLabel : t.showLabel}
+            </span>
+          </button>
+          {advancedOpen && (
+            <div className="btl-menu-drop border-t border-[#D6E0EB] p-4">
+              <InsiderAttackLab />
+            </div>
+          )}
+        </div>
+
+        {/* Quiet Collapsed Scale & National Pilot Benchmarks */}
+        <div className="btl-card overflow-hidden">
+          <button
+            type="button"
+            aria-expanded={scaleOpen}
+            onClick={() => setScaleOpen((p) => !p)}
+            className="focus-ring flex w-full items-center justify-between px-5 py-3.5 text-left hover:bg-[#F7F9FC]"
+          >
+            <div>
+              <div className="text-sm font-bold text-[#0F2942]">
+                Scale Benchmark &amp; Pilot Readiness (100,000 Records)
+              </div>
+              <div className="text-xs text-[#4A6178]">
+                Verified e5 performance measurements, SQLite caveat, QR sizing truth, and DPDP
+                timeline.
+              </div>
+            </div>
+            <span className="shrink-0 font-mono text-xs text-[#4A6178]">
+              {scaleOpen ? t.hideLabel : t.showLabel}
+            </span>
+          </button>
+          {scaleOpen && (
+            <div className="btl-menu-drop border-t border-[#D6E0EB] p-4">
+              <MeasuredScaleCard />
+            </div>
+          )}
+        </div>
+
+        <p className="text-center text-[11px] text-[#4A6178]">
+          Synthetic demo only — independence across departments, log, witnesses, and monitors is
+          simulated on a single host (A02).
+        </p>
       </div>
     </div>
   );

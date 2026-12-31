@@ -9,8 +9,7 @@ afterEach(() => {
 });
 
 describe("Phase 2 — Live Multi-Dept Workflows, Attack Lab & Rich Audit Cards", () => {
-  it("Audit cards map mismatch_summary, severity, elapsed_days, Inspect Proof, hide raw enum behind Technical Details, and strip ports", async () => {
-    const onInspectProof = vi.fn();
+  it("Audit Ledger shows unmatched alert mismatch_summary, hides raw enum behind Technical Details, and strips ports", async () => {
     vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
       const url = String(input);
       if (url.includes("/attack-lab/status")) {
@@ -18,6 +17,18 @@ describe("Phase 2 — Live Multi-Dept Workflows, Attack Lab & Rich Audit Cards",
           JSON.stringify({ enabled: true, mode: "sandboxed_synthetic_drill", drills: [] }),
           { status: 200, headers: { "Content-Type": "application/json" } }
         );
+      }
+      if (url.includes("/v1/entries")) {
+        return new Response(JSON.stringify({ start: 0, end: 499, count: 0, entries: [] }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+      if (url.includes("/v1/checkpoints/latest")) {
+        return new Response(JSON.stringify({ tree_size: 12, cosignatures: ["w1", "w2", "w3"] }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        });
       }
       if (url.endsWith("/monitor/v1/status")) {
         return new Response(JSON.stringify({ status: "ALERTS" }), {
@@ -54,23 +65,16 @@ describe("Phase 2 — Live Multi-Dept Workflows, Attack Lab & Rich Audit Cards",
       });
     });
 
-    render(<MonitorsView onInspectProof={onInspectProof} />);
+    render(<MonitorsView />);
 
-    // Real mismatch_summary, severity badge, and elapsed_days rendered
     expect(
       await screen.findByText(/Elapsed 45 days since logged RTI receipt/i)
     ).toBeInTheDocument();
-    expect(screen.getByText("MEDIUM")).toBeInTheDocument();
-    expect(screen.getByText(/45 days elapsed — 30-day statutory reference/i)).toBeInTheDocument();
 
     // Raw enum code hidden until Technical Details is expanded
     expect(screen.queryByText("RTI_overdue_30d")).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /Technical Details/i }));
-    expect(screen.getByText("RTI_overdue_30d")).toBeInTheDocument();
-
-    // Inspect Proof jump button invokes callback with event_id and record_ref
-    fireEvent.click(screen.getByRole("button", { name: /Inspect Proof/i }));
-    expect(onInspectProof).toHaveBeenCalledWith("evt-seed-rti-03-rcv", "urn:btl:seed:rti-03");
+    expect(screen.getByText(/RTI_overdue_30d/)).toBeInTheDocument();
 
     // Zero hardcoded internal port numbers in user-facing text
     expect(document.body.textContent).not.toMatch(/\b(8301|8302|8201|8202|8203|8000)\b/);
@@ -123,7 +127,7 @@ describe("Phase 2 — Live Multi-Dept Workflows, Attack Lab & Rich Audit Cards",
       });
     });
 
-    render(<MonitorsView />);
+    render(<MonitorsView focusLab />);
 
     expect(
       await screen.findByText(/SANDBOXED SYNTHETIC DRILL — GATED BY BTL_ENABLE_ATTACK_LAB=1/i)

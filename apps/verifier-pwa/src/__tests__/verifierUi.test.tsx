@@ -300,7 +300,7 @@ describe("Offline-First Verifier UI (TEST-05, TEST-10, FS-12 & Redesign)", () =>
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("सरकारी रिकॉर्ड की जाँच करें");
     const nav = screen.getByRole("navigation", { name: "Primary" });
     expect(within(nav).getByRole("button", { name: "जारी करें व प्रबंधन" })).toBeInTheDocument();
-    expect(within(nav).getByRole("button", { name: "निगरानी" })).toBeInTheDocument();
+    expect(within(nav).getByRole("button", { name: "ऑडिट खाता" })).toBeInTheDocument();
 
     // Switch to Marathi
     fireEvent.change(langSelect, { target: { value: "mr" } });
@@ -308,7 +308,7 @@ describe("Offline-First Verifier UI (TEST-05, TEST-10, FS-12 & Redesign)", () =>
     expect(window.localStorage.getItem("btl_lang")).toBe("mr");
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("सरकारी दाखला किंवा नोंद तपासा");
     expect(within(nav).getByRole("button", { name: "दाखले व व्यवस्थापन" })).toBeInTheDocument();
-    expect(within(nav).getByRole("button", { name: "तपासणी व सूचना" })).toBeInTheDocument();
+    expect(within(nav).getByRole("button", { name: "ऑडिट खाते" })).toBeInTheDocument();
     expect(screen.getByText(/योग्य प्रमाणपत्र/)).toBeInTheDocument();
 
     // Reset back to English

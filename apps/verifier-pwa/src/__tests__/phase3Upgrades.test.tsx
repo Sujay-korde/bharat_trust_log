@@ -95,7 +95,7 @@ describe("Phase 3: Role Lens, Storytelling, Hash Routing, A11y & I18n", () => {
 
     fireEvent.click(screen.getByRole("button", { name: /3-min(ute)? judge walkthrough/i }));
     expect(screen.getByTestId("judge-walkthrough-drawer")).toBeInTheDocument();
-    expect(screen.getByText(/insider attack lab/i)).toBeInTheDocument();
+    expect(screen.getByText(/side-by-side diff/i)).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: /about & limits/i }));
     const scaleCard = screen.getByTestId("measured-scale-card");

@@ -40,8 +40,8 @@ const STEPS: { id: WalkthroughTarget; title: string; detail: string; time: strin
   },
   {
     id: "lab",
-    title: "5. Insider Attack Lab",
-    detail: "Run sandboxed drills: 1-key forgery, backdating, DB tamper, split-view fork, dropped event, revoked key.",
+    title: "5. Audit Ledger & Side-by-Side Diff",
+    detail: "Open any record, edit or delete a sandbox copy, and watch the real monitor flag the mismatch.",
     time: "0:35",
   },
   {

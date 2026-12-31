@@ -316,7 +316,7 @@ const EN: Translations = {
   brandSubtitle: "Public Record Proof",
   tabVerify: "Verify",
   tabManage: "Issue & Manage",
-  tabAudit: "Audit",
+  tabAudit: "Audit Ledger",
   statusConnected: "Connected",
   statusDegraded: "Degraded",
   statusOffline: "Offline",
@@ -565,7 +565,7 @@ const EN: Translations = {
   btnGetProofFile: "Get Proof File",
   rawJsonToggle: "Raw JSON Response",
 
-  auditTitle: "Audit",
+  auditTitle: "Audit Ledger",
   auditSubtitle:
     "Read-only feeds from independent monitors checking record integrity and log consistency. If a monitor cannot be reached, it reports",
   auditSubtitleUnavailable: "Unavailable — Cannot check alerts",
@@ -700,7 +700,7 @@ const HI: Translations = {
   brandSubtitle: "सरकारी रिकॉर्ड की जाँच",
   tabVerify: "जाँचें",
   tabManage: "जारी करें व प्रबंधन",
-  tabAudit: "निगरानी",
+  tabAudit: "ऑडिट खाता",
   statusConnected: "जुड़ा है",
   statusDegraded: "धीमा/बाधित",
   statusOffline: "ऑफ़लाइन",
@@ -946,7 +946,7 @@ const HI: Translations = {
   btnGetProofFile: "प्रूफ फ़ाइल लें",
   rawJsonToggle: "पूरा JSON देखें",
 
-  auditTitle: "निगरानी (Audit)",
+  auditTitle: "ऑडिट खाता (Audit Ledger)",
   auditSubtitle:
     "रिकॉर्ड और लॉग की जाँच करने वाले स्वतंत्र मॉनिटर की ताज़ा सूचना। अगर मॉनिटर न मिले तो यह साफ दिखाता है:",
   auditSubtitleUnavailable: "अनुपलब्ध — अलर्ट की जाँच नहीं हो सकी",
@@ -1079,7 +1079,7 @@ const MR: Translations = {
   brandSubtitle: "सरकारी दाखल्यांची पडताळणी",
   tabVerify: "तपासा",
   tabManage: "दाखले व व्यवस्थापन",
-  tabAudit: "तपासणी व सूचना",
+  tabAudit: "ऑडिट खाते",
   statusConnected: "जोडलेले",
   statusDegraded: "मर्यादित",
   statusOffline: "ऑफलाइन",
@@ -1325,7 +1325,7 @@ const MR: Translations = {
   btnGetProofFile: "प्रूफ फाईल घ्या",
   rawJsonToggle: "पूर्ण JSON पहा",
 
-  auditTitle: "तपासणी व सूचना (Audit)",
+  auditTitle: "ऑडिट खाते (Audit Ledger)",
   auditSubtitle:
     "नोंदी आणि लॉग तपासणाऱ्या स्वतंत्र मॉनिटरची ताजी माहिती. मॉनिटर उपलब्ध नसेल तर स्पष्ट दिसते:",
   auditSubtitleUnavailable: "उपलब्ध नाही — सूचना तपासता येत नाहीत",

@@ -17,6 +17,7 @@ from btl_dept.attack_lab import list_lab_drills, run_lab_drill
 from btl_dept.config import DeptSettings
 from btl_dept.demo_session import DEMO_SESSION_NOTICE, DemoRole, DemoSessionStore
 from btl_dept.errors import DeptError
+from btl_dept.sandbox_inspector import SandboxAction, SandboxDomain, run_sandbox_comparison
 from btl_dept.store import DeptStore, connect_dept_db
 from btl_dept.workflows import DeptWorkflowService
 
@@ -29,6 +30,16 @@ class DemoSessionRequest(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True, frozen=True)
 
     role: DemoRole
+
+
+class AuditSandboxRequest(BaseModel):
+    """Strict payload for the isolated Side-by-Side Audit Ledger Sandbox Inspector."""
+
+    model_config = ConfigDict(extra="forbid", strict=True, frozen=True)
+
+    domain: SandboxDomain = "certificate"
+    action: SandboxAction = "clean"
+    edited_value: str | None = Field(default=None, max_length=64)
 
 
 class DisputeSubmitRequest(BaseModel):
@@ -652,6 +663,26 @@ async def attack_lab_run_drill(request: Request, drill_id: str) -> dict[str, Any
     import asyncio
 
     return await asyncio.to_thread(run_lab_drill, drill_id)
+
+
+@router.post(
+    "/dept/audit-sandbox/compare",
+    status_code=200,
+    summary="Run isolated side-by-side Department DB vs. Public Log comparison (sandbox only)",
+)
+async def audit_sandbox_compare(
+    request: Request, payload: AuditSandboxRequest
+) -> dict[str, Any]:
+    _require_attack_lab(request)
+    _require_demo_session(request, _OFFICER_OR_AUDITOR)
+    import asyncio
+
+    return await asyncio.to_thread(
+        run_sandbox_comparison,
+        domain=payload.domain,
+        action=payload.action,
+        edited_value=payload.edited_value,
+    )
 
 
 @router.get(

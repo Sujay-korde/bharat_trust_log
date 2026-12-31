@@ -89,9 +89,10 @@ describe("Audit Ledger — Public Table, 3-Witness Strip & Side-by-Side Inspecto
         });
       }
       if (url.includes("/api/btl/v1/entries")) {
+        expect(url).toContain("start=0&end=1");
         return mockJson({
           start: 0,
-          end: 499,
+          end: 1,
           count: 2,
           entries: [
             {

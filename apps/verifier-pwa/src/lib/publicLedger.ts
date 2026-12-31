@@ -183,13 +183,12 @@ export async function fetchAuditLedger(): Promise<LedgerSnapshot> {
     }
   };
 
-  const [rmStatus, rmAlertsRes, lmStatus, lmAlertsRes, cpRes, entriesRes] = await Promise.all([
+  const [rmStatus, rmAlertsRes, lmStatus, lmAlertsRes, cpRes] = await Promise.all([
     safeJson("/api/rm/monitor/v1/status"),
     safeJson("/api/rm/monitor/v1/alerts"),
     safeJson("/api/lm/monitor/v1/status"),
     safeJson("/api/lm/monitor/v1/alerts"),
     safeJson("/api/btl/v1/checkpoints/latest"),
-    safeJson("/api/btl/v1/entries?start=0&end=499"),
   ]);
 
   const rmReachable = rmStatus.ok && rmAlertsRes.ok;
@@ -213,6 +212,12 @@ export async function fetchAuditLedger(): Promise<LedgerSnapshot> {
     typeof cpRes.data.timestamp_unix === "number"
       ? new Date(cpRes.data.timestamp_unix * 1000).toISOString().slice(0, 16).replace("T", " ") + " UTC"
       : null;
+
+  // Fetch exact bounded range (<= tree_size - 1) so TB-2 never returns RANGE_OUT_OF_BOUNDS
+  const entriesRes =
+    latestTreeSize > 0
+      ? await safeJson(`/api/btl/v1/entries?start=0&end=${Math.min(latestTreeSize - 1, 499)}`)
+      : { ok: true, status: 200, data: { entries: [] } };
 
   // Group alerts by record_ref / event_id for direct row matching
   const alertsByRef = new Map<string, LedgerAlert[]>();
